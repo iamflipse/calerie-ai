@@ -440,6 +440,7 @@ async function boot() {
     else if (go === 'add') ACT.add();
   }
   syncNative();
+  if (typeof handleCommunityLinks === 'function') handleCommunityLinks();
   // coming back to the app on a new day should show the new day
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && S.profile.onboarded && S.lastSeen && S.lastSeen !== today() && S.day === S.lastSeen && !stack.length) {
