@@ -203,14 +203,23 @@ function openSupplementCamera() {
     if (!f) return;
     runPhoto(await fileToDataUrl(f, 1800));
   };
-  $('#spcamshoot', el).onclick = () => {
+  $('#spcamshoot', el).onclick = async () => {
     if (busy || !v.videoWidth) return;
+    try {
+      const tr = stream && stream.getVideoTracks()[0];
+      if (tr && typeof window.ImageCapture === 'function') {
+        const ic = new window.ImageCapture(tr);
+        const blob = await ic.takePhoto();
+        const url = await fileToDataUrl(blob, 1800);
+        return runPhoto(url);
+      }
+    } catch (e) {}
     const scale = Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(v.videoWidth * scale);
     c.height = Math.round(v.videoHeight * scale);
     c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    runPhoto(c.toDataURL('image/jpeg', 0.92));
+    runPhoto(c.toDataURL('image/jpeg', 0.94));
   };
   $('#sptorch', el).onclick = async () => {
     const tr = stream && stream.getVideoTracks()[0];
@@ -222,12 +231,23 @@ function openSupplementCamera() {
   (async () => {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera unavailable');
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+          advanced: [{ focusMode: 'continuous' }]
+        }
+      });
       if (!stack.some(s => s.el === el)) return stop();
       v.srcObject = stream;
       await v.play().catch(() => {});
       const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities ? tr.getCapabilities() : {};
       if (caps.torch) $('#sptorch', el).style.visibility = 'visible';
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        try { await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+      }
     } catch (e) {
       $('#spcamhint', el).textContent = 'Camera unavailable — tap the photo icon below to pick an image';
     }

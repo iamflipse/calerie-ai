@@ -564,6 +564,11 @@
       ['satfat', 'g', /saturated\s*fat\s*[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(g|mg)\b/i],
       ['chol', 'mg', /cholesterol\s*[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i]
     ];
+    const MAX_SANE = {
+      vit_a: 15000, vit_c: 5000, vit_d: 1000, vit_e: 2000, vit_k: 2000,
+      b12: 10000, folate: 5000, iron: 200, calcium: 3000, magnesium: 2000,
+      potassium: 5000, zinc: 200, omega3: 15, satfat: 100, chol: 2000
+    };
     const micro = {};
     for (const [k, targetUnit, rx] of specs) {
       const cands = [];
@@ -571,24 +576,49 @@
         const m = text.match(rx);
         if (m) {
           const raw = parseFloat(m[1].replace(',', '.'));
-          const conv = convertMicro(raw, m[2], targetUnit, k);
-          if (conv != null && conv > 0) cands.push(conv);
+          let unit = m[2];
+          // Prevent OCR reading "140 mg" as "14 g" -> 14000 mg
+          const conv = convertMicro(raw, unit, targetUnit, k);
+          const cap = MAX_SANE[k] || 1e9;
+          if (conv != null && conv > 0 && conv <= cap) cands.push(conv);
+          else if (raw > 0 && raw <= cap && (targetUnit === 'mg' || targetUnit === 'mcg')) cands.push(raw);
         }
       }
       if (cands.length) {
-        // Prefer the value with more digits (e.g. 80 over dropped-digit 8)
-        cands.sort((a, b) => String(b).length - String(a).length);
-        micro[k] = cands[0];
+        // Prefer values with >=2 digits (e.g. 80 over dropped-digit 8), but smallest plausible among those
+        const multi = cands.filter(v => v >= 10);
+        const pool = multi.length ? multi : cands;
+        pool.sort((a, b) => a - b);
+        micro[k] = pool[0];
       }
     }
     return { micro, found: Object.keys(micro).length };
   }
 
+  async function rotateDataUrl90(dataUrl) {
+    try {
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = dataUrl; });
+      const c = document.createElement('canvas');
+      c.width = img.height; c.height = img.width;
+      const ctx = c.getContext('2d');
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      return c.toDataURL('image/jpeg', 0.92);
+    } catch (e) { return dataUrl; }
+  }
+
   async function analyzeSupplementOfflineOcr(image) {
     const t0 = Date.now();
-    const texts = await ocrImageOffline(image);
+    let texts = await ocrImageOffline(image);
+    let { micro, found } = extractMicrosFromOcr(texts);
+    if (found === 0) {
+      const rot = await rotateDataUrl90(image);
+      const rotTexts = await ocrImageOffline(rot);
+      const rotRes = extractMicrosFromOcr(rotTexts);
+      if (rotRes.found > 0) { texts = rotTexts; micro = rotRes.micro; found = rotRes.found; image = rot; }
+    }
     const combined = texts.join('\n');
-    const { micro, found } = extractMicrosFromOcr(texts);
     const servM = combined.match(/serving\s*size\s*[:\-]?\s*(\d+(?:\.\d+)?\s*(?:tablets?|capsules?|softgels?|gummies?|gummy|scoops?|drops?|packets?|lozenges?|chews?|ml|g))/i)
       || combined.match(/serving\s*size\s*[:\-]?\s*([A-Za-z0-9\s()\/.-]{2,24})/i);
     const serving_label = servM ? servM[1].trim() : '1 serving';
