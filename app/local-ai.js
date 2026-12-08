@@ -398,12 +398,191 @@
     };
   }
 
+  /* ---------- 100% Offline OCR Label Reader (Tesseract.js bundled in vendor/ocr/) ---------- */
+  let _ocrWorker = null;
+  let _ocrLoading = null;
+
+  async function getOcrWorker() {
+    if (_ocrWorker) return _ocrWorker;
+    if (_ocrLoading) return _ocrLoading;
+    _ocrLoading = (async () => {
+      const base = new URL('./vendor/ocr/', location.href).href;
+      if (!G.Tesseract) {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = base + 'tesseract.min.js';
+          s.onload = res;
+          s.onerror = () => rej(new Error('Failed to load offline OCR engine'));
+          document.head.appendChild(s);
+        });
+      }
+      const w = await G.Tesseract.createWorker('eng', 1, {
+        workerPath: base + 'worker.min.js',
+        corePath: base + 'tesseract-core-lstm.wasm.js',
+        langPath: base.replace(/\/$/, ''),
+        workerBlobURL: false,
+        cacheMethod: 'none'
+      });
+      _ocrWorker = w;
+      return w;
+    })();
+    return _ocrLoading;
+  }
+
+  async function preprocessLabelImage(dataUrl) {
+    try {
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = rej;
+        im.src = dataUrl;
+      });
+      const scale = Math.min(2, Math.max(1, 1400 / Math.max(img.width, img.height)));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const id = ctx.getImageData(0, 0, c.width, c.height);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const boosted = Math.max(0, Math.min(255, (lum - 128) * 1.35 + 128));
+        d[i] = d[i + 1] = d[i + 2] = boosted;
+      }
+      ctx.putImageData(id, 0, 0);
+      return c.toDataURL('image/png');
+    } catch (e) {
+      return dataUrl;
+    }
+  }
+
+  async function ocrImageOffline(dataUrl) {
+    const clean = await preprocessLabelImage(dataUrl);
+    const w = await getOcrWorker();
+    const { data } = await w.recognize(clean);
+    return (data && data.text) || '';
+  }
+
+  function numAfter(text, regex) {
+    const m = text.match(regex);
+    if (!m) return null;
+    const v = parseFloat(String(m[1]).replace(/,/g, ''));
+    return isNaN(v) ? null : v;
+  }
+
+  function convertMicro(val, unit, targetUnit, key) {
+    if (val == null || isNaN(val)) return null;
+    const u = (unit || '').toLowerCase().replace(/\s+/g, '');
+    if (key === 'vit_d' && u === 'iu') return Math.round(val * 0.025 * 100) / 100;
+    if (key === 'vit_a' && u === 'iu') return Math.round(val * 0.3 * 100) / 100;
+    if (key === 'vit_e' && u === 'iu') return Math.round(val * 0.67 * 100) / 100;
+    if (targetUnit === 'mcg') {
+      if (u === 'mg') return val * 1000;
+      if (u === 'g') return val * 1e6;
+      return val;
+    }
+    if (targetUnit === 'mg') {
+      if (u === 'g') return val * 1000;
+      if (u === 'mcg' || u === 'µg' || u === 'ug') return Math.round((val / 1000) * 1000) / 1000;
+      return val;
+    }
+    if (targetUnit === 'g') {
+      if (u === 'mg') return Math.round((val / 1000) * 1000) / 1000;
+      return val;
+    }
+    return val;
+  }
+
+  function extractMicrosFromOcr(text) {
+    const specs = [
+      ['vit_a', 'mcg', /vitamin\s*a\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg|iu)\b/i],
+      ['vit_c', 'mg', /vitamin\s*c\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g|mcg|µg|ug)\b/i],
+      ['vit_d', 'mcg', /vitamin\s*d[23]?\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|iu|mg)\b/i],
+      ['vit_e', 'mg', /vitamin\s*e\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|iu|mcg|µg)\b/i],
+      ['vit_k', 'mcg', /vitamin\s*k[12]?\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg)\b/i],
+      ['b12', 'mcg', /(?:vitamin\s*)?b[\s-]*12\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg)\b/i],
+      ['folate', 'mcg', /(?:folate|folic\s*acid)\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg)\b/i],
+      ['iron', 'mg', /\biron\b[^0-9\n]{0,25}(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg)\b/i],
+      ['calcium', 'mg', /\bcalcium\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
+      ['magnesium', 'mg', /\bmagnesium\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
+      ['potassium', 'mg', /\bpotassium\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
+      ['zinc', 'mg', /\bzinc\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg)\b/i],
+      ['omega3', 'g', /(?:omega[\s-]*3|epa\s*\+?\s*dha|fish\s*oil)\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
+      ['satfat', 'g', /saturated\s*fat\b[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(g|mg)\b/i],
+      ['chol', 'mg', /cholesterol\b[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i]
+    ];
+    const micro = {};
+    let found = 0;
+    for (const [k, targetUnit, rx] of specs) {
+      const m = text.match(rx);
+      if (m) {
+        const raw = parseFloat(m[1].replace(',', '.'));
+        const conv = convertMicro(raw, m[2], targetUnit, k);
+        if (conv != null) { micro[k] = conv; found++; }
+      }
+    }
+    return { micro, found };
+  }
+
+  async function analyzeSupplementOfflineOcr(image) {
+    const t0 = Date.now();
+    const text = await ocrImageOffline(image);
+    const { micro, found } = extractMicrosFromOcr(text);
+    const servM = text.match(/serving\s*size\s*[:\-]?\s*([^\n]{2,36})/i);
+    const serving_label = servM ? servM[1].trim() : '1 serving';
+    // Also grab common non-tracked supplement actives (e.g. Creatine, Ashwagandha, CoQ10, Boron, Electrolytes)
+    const other = [];
+    const lines = text.split(/\r?\n/);
+    for (const ln of lines) {
+      const om = ln.match(/^([A-Za-z][A-Za-z0-9\s\-+()]{2,32}?)\s+(\d+(?:\.\d+)?)\s*(mg|mcg|µg|g|iu)\b/i);
+      if (om && !/^(vitamin|calcium|iron|magnesium|potassium|zinc|folate|folic|sodium|cholesterol|saturated|total|dietary|protein|calories|serving)/i.test(om[1].trim())) {
+        other.push({ name: om[1].trim(), amount: parseFloat(om[2]), unit: om[3] });
+      }
+    }
+    const notes = found || other.length
+      ? [`Read ${found} vitamin/mineral value${found === 1 ? '' : 's'}${other.length ? ` + ${other.length} other ingredient${other.length === 1 ? '' : 's'}` : ''} offline on your phone.`]
+      : ['Could not read clear numbers from that photo — try a sharper, well-lit close-up of the Supplement Facts panel, or enter the numbers below.'];
+    return {
+      name: '', brand: '', serving_label, micro, other: other.slice(0, 12),
+      photo: image, model: 'Offline OCR (on-device)', ms: Date.now() - t0, notes
+    };
+  }
+
+  async function analyzeLabelOfflineOcr(image) {
+    const t0 = Date.now();
+    const text = await ocrImageOffline(image);
+    const kcal = numAfter(text, /calories\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)/i) || 0;
+    const fat = numAfter(text, /total\s*fat\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i) || 0;
+    const carbs = numAfter(text, /total\s*carb(?:ohydrate)?s?\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i) || 0;
+    const protein = numAfter(text, /protein\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i) || 0;
+    const fiber = numAfter(text, /(?:dietary\s*)?fib(?:er|re)\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i);
+    const sugar = numAfter(text, /(?:total\s*)?sugars?\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i);
+    const sodium = numAfter(text, /sodium\b[^0-9\n]{0,16}(\d+(?:,\d+)?(?:\.\d+)?)\s*(?:mg)?/i);
+    const servM = text.match(/serving\s*size\s*[:\-]?\s*([^\n]{2,40})/i);
+    const serving_label = servM ? servM[1].trim() : '1 serving';
+    const gM = serving_label.match(/(\d+(?:\.\d+)?)\s*(?:g|ml)\b/i) || text.match(/\((\d+(?:\.\d+)?)\s*g\)/i);
+    const grams = gM ? parseFloat(gM[1]) : 100;
+    const spc = numAfter(text, /(\d+(?:\.\d+)?)\s*servings?\s*per\s*container/i) || numAfter(text, /servings?\s*per\s*container[^0-9\n]{0,12}(\d+(?:\.\d+)?)/i);
+    const { micro } = extractMicrosFromOcr(text);
+    const foundAny = kcal > 0 || protein > 0 || carbs > 0 || fat > 0;
+    return {
+      name: '', brand: '', serving_label, grams, servings_per_container: spc,
+      kcal, protein, carbs, fat, fiber, sugar, sodium, micro,
+      photo: image, model: 'Offline OCR (on-device)', ms: Date.now() - t0,
+      notes: foundAny ? ['Read offline on your phone — double-check the numbers against the pack.']
+        : ['Could not read clear numbers — try a sharper, well-lit close-up of the Nutrition Facts panel, or enter them below.']
+    };
+  }
+
   G.CalerieAI = {
     parseMealTextOffline,
     lookupBarcode,
     callVisionOrTextAI,
     analyzeMealWithAI,
     analyzeSupplementWithAI,
-    analyzeLabelWithAI
+    analyzeLabelWithAI,
+    analyzeSupplementOfflineOcr,
+    analyzeLabelOfflineOcr
   };
 })(window);

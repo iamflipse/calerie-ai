@@ -453,19 +453,18 @@
         try {
           const r = await G.CalerieAI.analyzeSupplementWithAI(ai, body.image);
           if (r) return jsonResp(r);
-        } catch (e) {
-          return jsonResp({
-            name: '', brand: '', serving_label: '1 serving', micro: {}, other: [],
-            photo: body.image || null, model: 'Manual (AI error)', ms: 0,
-            notes: ['AI error: ' + e.message + '. Your label photo is attached below so you can enter the numbers directly.']
-          });
-        }
+        } catch (e) { console.warn('AI supplement fallback to offline OCR:', e); }
       }
-      return jsonResp({
-        name: '', brand: '', serving_label: '1 serving', micro: {}, other: [],
-        photo: body.image || null, model: 'Photo attached', ms: 0,
-        notes: ['Label photo attached below so you can read off the numbers. To auto-read labels with AI, add a free Gemini, OpenAI, Claude, or Ollama key in Settings → AI Provider.']
-      });
+      try {
+        const r = await G.CalerieAI.analyzeSupplementOfflineOcr(body.image);
+        return jsonResp(r);
+      } catch (e) {
+        return jsonResp({
+          name: '', brand: '', serving_label: '1 serving', micro: {}, other: [],
+          photo: body.image || null, model: 'Photo attached', ms: 0,
+          notes: ['Offline OCR could not read that image (' + e.message + '). Photo attached below so you can enter numbers directly.']
+        });
+      }
     }
     if (p === '/api/analyze/label') {
       const ai = state.profile.ai || { provider: 'none' };
@@ -473,14 +472,19 @@
         try {
           const r = await G.CalerieAI.analyzeLabelWithAI(ai, body.image);
           if (r) return jsonResp(r);
-        } catch (e) { /* fall through to photo-attached manual entry */ }
+        } catch (e) { console.warn('AI label fallback to offline OCR:', e); }
       }
-      return jsonResp({
-        name: '', brand: '', serving_label: '1 serving', grams: 100, servings_per_container: null,
-        kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: null, sugar: null, sodium: null, micro: {},
-        photo: body.image || null, model: 'Photo attached', ms: 0,
-        notes: ['Label photo attached. Enter the numbers from the panel, or add an AI key in Settings → AI Provider for automatic label reading.']
-      });
+      try {
+        const r = await G.CalerieAI.analyzeLabelOfflineOcr(body.image);
+        return jsonResp(r);
+      } catch (e) {
+        return jsonResp({
+          name: '', brand: '', serving_label: '1 serving', grams: 100, servings_per_container: null,
+          kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: null, sugar: null, sodium: null, micro: {},
+          photo: body.image || null, model: 'Photo attached', ms: 0,
+          notes: ['Offline OCR could not read that image (' + e.message + '). Enter the numbers from the panel below.']
+        });
+      }
     }
     if (p === '/api/analyze/photo') {
       const ai = state.profile.ai || { provider: 'none' };
