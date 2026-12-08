@@ -121,6 +121,13 @@
       t.sugar += Number(m.sugar) || 0;
       t.sodium += Number(m.sodium) || 0;
     }
+    for (const s of suppListForDay(state, day)) {
+      if (!s.taken || !s.macros) continue;
+      t.kcal += Number(s.macros.kcal) || 0;
+      t.protein += Number(s.macros.protein) || 0;
+      t.carbs += Number(s.macros.carbs) || 0;
+      t.fat += Number(s.macros.fat) || 0;
+    }
     t.kcal = Math.round(t.kcal);
     t.protein = Math.round(t.protein * 10) / 10;
     t.carbs = Math.round(t.carbs * 10) / 10;

@@ -82,7 +82,10 @@ function nuDrawDay() {
     <p class="note" style="text-align:center">Targets are the US recommended intakes for your age and sex${d.custom_targets ? ' (edited by you)' : ''}. Change them in Settings.</p>`;
 }
 function suppSummary(s) {
-  const parts = MICROS.filter(([k]) => s.micro[k]).map(([k, l, u]) => `${l.replace('Vitamin ', 'Vit ')} ${mfmt(s.micro[k], u)} ${u}`);
+  const mac = [];
+  if (s.macros && s.macros.kcal) mac.push(`${Math.round(s.macros.kcal)} kcal`);
+  if (s.macros && s.macros.protein) mac.push(`${r1(s.macros.protein)}g P`);
+  const parts = [...mac, ...MICROS.filter(([k]) => s.micro && s.micro[k]).map(([k, l, u]) => `${l.replace('Vitamin ', 'Vit ')} ${mfmt(s.micro[k], u)} ${u}`)];
   return parts.length ? parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ` · +${parts.length - 3 + (s.other || []).length} more` : '') : (s.other || []).length ? s.other.slice(0, 3).map(o => o.name).join(' · ') : 'no amounts entered';
 }
 function nuAll() {
@@ -149,6 +152,7 @@ async function analyzeSupplementImage(dataUrl, statusCb) {
     name: [r.brand, r.name].filter(Boolean).join(' ') || '',
     brand: r.brand,
     serving_label: r.serving_label,
+    macros: r.macros || {},
     micro: r.micro,
     other: r.other,
     daily: true,
@@ -285,8 +289,15 @@ function editSupplement(s) {
       <label class="field"><span>Name</span><input class="inp" id="spname" value="${esc(s.name)}" maxlength="60" placeholder="Multivitamin"></label>
       <label class="field"><span>One dose is</span><input class="inp" id="spserv" value="${esc(s.serving_label || '')}" maxlength="40" placeholder="1 tablet"></label>
       <button class="card servrow" id="spdaily" style="width:100%;text-align:left;margin-bottom:6px"><span>Taken every day<small class="muted" style="display:block;font-weight:600;font-size:12.5px">Counted each day unless you untick it that day</small></span><i class="sw ${s.daily ? 'on' : ''}"></i></button>
+      <div class="section"><h3>Macros per dose</h3><span class="link">for protein powders, etc.</span></div>
+      <div class="grid2">
+        <label class="field"><span>Calories (kcal)</span><input class="inp" data-mac="kcal" type="number" inputmode="decimal" value="${(s.macros && s.macros.kcal) ?? ''}" placeholder="–"></label>
+        <label class="field"><span>Protein (g)</span><input class="inp" data-mac="protein" type="number" inputmode="decimal" value="${(s.macros && s.macros.protein) ?? ''}" placeholder="–"></label>
+        <label class="field"><span>Carbs (g)</span><input class="inp" data-mac="carbs" type="number" inputmode="decimal" value="${(s.macros && s.macros.carbs) ?? ''}" placeholder="–"></label>
+        <label class="field"><span>Fat (g)</span><input class="inp" data-mac="fat" type="number" inputmode="decimal" value="${(s.macros && s.macros.fat) ?? ''}" placeholder="–"></label>
+      </div>
       <div class="section"><h3>Amounts per dose</h3><span class="link">leave blank if none</span></div>
-      <div class="grid2">${MICROS.map(([k, l, u]) => `<label class="field"><span>${l} (${u})</span><input class="inp" data-m="${k}" type="number" inputmode="decimal" value="${s.micro[k] ?? ''}" placeholder="–"></label>`).join('')}</div>
+      <div class="grid2">${MICROS.map(([k, l, u]) => `<label class="field"><span>${l} (${u})</span><input class="inp" data-m="${k}" type="number" inputmode="decimal" value="${(s.micro && s.micro[k]) ?? ''}" placeholder="–"></label>`).join('')}</div>
       ${(s.other || []).length ? `<div class="section"><h3>Also in it</h3><span class="link">not counted</span></div><p class="note" style="padding:0 4px">${s.other.map(o => `${esc(o.name)} ${mfmt(o.amount, 'mg')} ${esc(o.unit)}`).join(' · ')}</p>` : ''}
     </div>
     <div class="foot"><button class="btn" id="spsave">${isNew ? 'Add supplement' : 'Save'}</button></div>`);
@@ -295,9 +306,11 @@ function editSupplement(s) {
   $('#spsave', el).onclick = async () => {
     const name = $('#spname', el).value.trim();
     if (!name) return toast('Give it a name');
+    const macros = {};
+    $$('[data-mac]', el).forEach(i => { if (i.value !== '') macros[i.dataset.mac] = Math.max(0, Number(i.value) || 0); });
     const micro = {};
     $$('[data-m]', el).forEach(i => { if (i.value !== '') micro[i.dataset.m] = Math.max(0, Number(i.value) || 0); });
-    const body = { name, brand: s.brand || '', serving_label: $('#spserv', el).value.trim(), micro, other: s.other || [], daily, photo: s.photo || null, start_day: isNew ? NU.day : undefined };
+    const body = { name, brand: s.brand || '', serving_label: $('#spserv', el).value.trim(), macros, micro, other: s.other || [], daily, photo: s.photo || null, start_day: isNew ? NU.day : undefined };
     if (isNew) await POST('/api/supplements', body); else await PUT('/api/supplements/' + s.id, body);
     await closeSheet(); toast(isNew ? 'Supplement added' : 'Saved'); await nuLoad();
   };

@@ -371,13 +371,13 @@
 
   async function analyzeSupplementWithAI(aiCfg, image) {
     const t0 = Date.now();
-    const prompt = `Read this Supplement Facts label and return ONLY valid JSON: {"name":"product name","brand":"brand","serving_label":"e.g. 2 capsules","micro":{"vit_a":null,"vit_c":null,"vit_d":null,"vit_e":null,"vit_k":null,"b12":null,"folate":null,"iron":null,"calcium":null,"magnesium":null,"potassium":null,"zinc":null,"omega3":null,"satfat":null,"chol":null},"other":[{"name":"ingredient","amount":100,"unit":"mg"}]}. Units: vit_a/vit_d/vit_k/b12/folate in mcg, omega3/satfat in g, others in mg. Use null if not listed.`;
+    const prompt = `Read this Supplement Facts or Nutrition Facts label and return ONLY valid JSON: {"name":"product name","brand":"brand","serving_label":"e.g. 2 scoops","macros":{"kcal":null,"protein":null,"carbs":null,"fat":null},"micro":{"vit_a":null,"vit_c":null,"vit_d":null,"vit_e":null,"vit_k":null,"b12":null,"folate":null,"iron":null,"calcium":null,"magnesium":null,"potassium":null,"zinc":null,"omega3":null,"satfat":null,"chol":null},"other":[{"name":"ingredient","amount":100,"unit":"mg"}]}. Units: vit_a/vit_d/vit_k/b12/folate in mcg, omega3/satfat/protein/carbs/fat in g, kcal in calories, others in mg. Use null if not listed.`;
     const res = await callVisionOrTextAI(aiCfg, prompt, image);
     if (!res) return null;
     const p = extractJson(res.text);
     return {
       name: p.name || '', brand: p.brand || '', serving_label: p.serving_label || '1 serving',
-      micro: p.micro || {}, other: Array.isArray(p.other) ? p.other : [],
+      macros: p.macros || {}, micro: p.micro || {}, other: Array.isArray(p.other) ? p.other : [],
       photo: image, model: res.model, ms: Date.now() - t0, notes: []
     };
   }
@@ -548,21 +548,21 @@
     const U_MG = '(mg|mq|g|mcg|meg|mog|µg|ug|iu)';
     const VIT = 'v[il1t]{1,2}t?am[il1]n';
     const specs = [
-      ['vit_a', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*a\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
-      ['vit_c', 'mg', new RegExp(`(?:${VIT}|tamin)\\s*c\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
-      ['vit_d', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*d[23]?\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
-      ['vit_e', 'mg', new RegExp(`(?:${VIT}|tamin)\\s*e\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
-      ['vit_k', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*k[12]?\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
-      ['b12', 'mcg', new RegExp(`(?:(?:${VIT}|tamin)\\s*)?b[\\s-]*12\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
-      ['folate', 'mcg', new RegExp(`(?:folat[ec]|folic\\s*acid)\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
-      ['iron', 'mg', new RegExp(`\\biron\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
-      ['calcium', 'mg', new RegExp(`\\bcal[ce][il1]?um\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
-      ['magnesium', 'mg', new RegExp(`\\bmagnes[il1]um\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
-      ['potassium', 'mg', new RegExp(`\\bpotass[il1]um\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
-      ['zinc', 'mg', new RegExp(`\\bz[il1]nc\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
-      ['omega3', 'g', /(?:omega[\s-]*3|epa\s*\+?\s*dha|fish\s*oil)\s*[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
-      ['satfat', 'g', /saturated\s*fat\s*[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(g|mg)\b/i],
-      ['chol', 'mg', /cholesterol\s*[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i]
+      ['vit_a', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*a\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['vit_c', 'mg', new RegExp(`(?:${VIT}|tamin)\\s*c\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['vit_d', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*d[23]?\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['vit_e', 'mg', new RegExp(`(?:${VIT}|tamin)\\s*e\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['vit_k', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*k[12]?\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['b12', 'mcg', new RegExp(`(?:(?:${VIT}|tamin)\\s*)?b[\\s-]*12\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['folate', 'mcg', new RegExp(`(?:folat[ec]|folic\\s*acid)\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['iron', 'mg', new RegExp(`\\biron\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['calcium', 'mg', new RegExp(`\\bcal[ce][il1]?um\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
+      ['magnesium', 'mg', new RegExp(`\\bmagnes[il1]um\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
+      ['potassium', 'mg', new RegExp(`\\bpotass[il1]um\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
+      ['zinc', 'mg', new RegExp(`\\bz[il1]nc\\s*[^0-9\\n|]{0,14}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['omega3', 'g', /(?:omega[\s-]*3|epa\s*\+?\s*dha|fish\s*oil)\s*[^0-9\n|]{0,18}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
+      ['satfat', 'g', /saturated\s*fat\s*[^0-9\n|]{0,14}(\d+(?:[.,]\d+)?)\s*(g|mg)\b/i],
+      ['chol', 'mg', /cholesterol\s*[^0-9\n|]{0,14}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i]
     ];
     const MAX_SANE = {
       vit_a: 15000, vit_c: 5000, vit_d: 1000, vit_e: 2000, vit_k: 2000,
@@ -662,11 +662,21 @@
       }
     }
     const other = Array.from(otherMap.values()).slice(0, 14);
-    const notes = found || other.length
-      ? [`Read ${found} tracked vitamin/mineral value${found === 1 ? '' : 's'}${other.length ? ` + ${other.length} other ingredient${other.length === 1 ? '' : 's'}` : ''} offline on your phone.`]
+    const macros = {};
+    const mkcal = numAfter(combined, /calories\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)/i);
+    const mprot = numAfter(combined, /protein\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i);
+    const mcarb = numAfter(combined, /total\s*carb(?:ohydrate)?s?\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i);
+    const mfat = numAfter(combined, /total\s*fat\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i);
+    if (mkcal != null && mkcal > 0 && mkcal <= 2000) macros.kcal = Math.round(mkcal);
+    if (mprot != null && mprot > 0 && mprot <= 200) macros.protein = Math.round(mprot * 10) / 10;
+    if (mcarb != null && mcarb > 0 && mcarb <= 300) macros.carbs = Math.round(mcarb * 10) / 10;
+    if (mfat != null && mfat > 0 && mfat <= 150) macros.fat = Math.round(mfat * 10) / 10;
+    const hasMacros = Object.keys(macros).length > 0;
+    const notes = found || other.length || hasMacros
+      ? [`Read ${hasMacros ? Object.keys(macros).length + ' macro + ' : ''}${found} tracked vitamin/mineral value${found === 1 ? '' : 's'}${other.length ? ` + ${other.length} other ingredient${other.length === 1 ? '' : 's'}` : ''} offline on your phone.`]
       : ['Could not read clear numbers from that photo — hold closer to the Supplement Facts panel in good light, or enter the numbers below.'];
     return {
-      name: '', brand: '', serving_label, micro, other,
+      name: '', brand: '', serving_label, macros, micro, other,
       photo: image, model: 'Offline OCR (on-device)', ms: Date.now() - t0, notes
     };
   }
