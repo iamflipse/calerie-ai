@@ -519,22 +519,42 @@
   async function searchPubMed(state, query) {
     const key = query.trim().toLowerCase();
     const cached = state.pubmed_cache && state.pubmed_cache[key];
-    if (cached && (Date.now() - cached.ts) < 30 * 86400 * 1000) return cached.items;
-    const url = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=${encodeURIComponent(query + ' AND OPEN_ACCESS:y')}&format=json&pageSize=6&resultType=core`;
-    const r = await realFetch(url);
-    if (!r.ok) return [];
-    const j = await r.json();
-    const items = (j.resultList?.result || []).map(x => ({
-      title: x.title || '',
-      journal: x.journalTitle || '',
-      year: x.pubYear || '',
-      pmid: x.pmid || '',
-      url: x.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${x.pmid}/` : '',
-      abstract: (x.abstractText || '').replace(/<[^>]+>/g, '').slice(0, 420)
-    }));
-    if (!state.pubmed_cache) state.pubmed_cache = {};
-    state.pubmed_cache[key] = { ts: Date.now(), items };
-    await G.CalerieDB.saveState();
+    if (cached && cached.items && cached.items.length && (Date.now() - cached.ts) < 30 * 86400 * 1000) return cached.items;
+    const fetchTimed = async (u) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 6000);
+      try { return await realFetch(u, { signal: ctrl.signal }); } finally { clearTimeout(t); }
+    };
+    const sUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=5&sort=relevance&term=${encodeURIComponent(query)}`;
+    const sr = await fetchTimed(sUrl);
+    if (!sr.ok) return [];
+    const sj = await sr.json();
+    const ids = (sj.esearchresult && sj.esearchresult.idlist) || [];
+    if (!ids.length) return [];
+    await new Promise(r => setTimeout(r, 360));
+    const sumUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id=${ids.join(',')}`;
+    const mr = await fetchTimed(sumUrl);
+    if (!mr.ok) return [];
+    const mj = await mr.json();
+    const res = mj.result || {};
+    const items = ids.map(id => {
+      const x = res[id] || {};
+      const authors = Array.isArray(x.authors) && x.authors.length ? x.authors.slice(0, 2).map(a => a.name).join(', ') + (x.authors.length > 2 ? ' et al.' : '') : '';
+      return {
+        title: (x.title || '').replace(/\.$/, ''),
+        journal: x.fulljournalname || x.source || 'PubMed',
+        year: String(x.pubdate || '').slice(0, 4),
+        authors,
+        pmid: String(id),
+        url: `https://pubmed.ncbi.nlm.nih.gov/${id}/`,
+        abstract: ''
+      };
+    }).filter(x => x.title);
+    if (items.length) {
+      if (!state.pubmed_cache) state.pubmed_cache = {};
+      state.pubmed_cache[key] = { ts: Date.now(), items };
+      await G.CalerieDB.saveState();
+    }
     return items;
   }
 
@@ -609,10 +629,132 @@
       return jsonResp({ ok: true });
     }
 
-    if (p === '/api/research' || p === '/api/research/run') {
-      const q = u.searchParams.get('q') || body.query || 'longevity biomarkers phenoage';
-      const items = await searchPubMed(state, q);
-      return jsonResp({ query: q, items, results: items });
+    function pickStudyTopics(s) {
+      const list = [];
+      const seen = new Set();
+      const add = (topic, label, facts, query) => {
+        if (seen.has(topic)) return;
+        seen.add(topic);
+        list.push({ topic, label, facts, query });
+      };
+      for (const b of (s.blood || [])) {
+        if (b.flag !== 'in range' || b.word === 'worsening') {
+          add(b.key, b.label, `${b.latest} ${b.unit} (${b.flag}${b.word ? ', ' + b.word : ''}, typical ${b.ref[0]}–${b.ref[1]})`, `${b.label} longevity lifestyle intervention human`);
+        }
+      }
+      if (s.clock && s.clock.sensitivity && s.clock.sensitivity.length) {
+        for (const sv of s.clock.sensitivity.slice(0, 3)) {
+          const b = (s.blood || []).find(x => x.key === sv.marker);
+          const lbl = (MARKERS[sv.marker] && MARKERS[sv.marker].label) || sv.marker;
+          add(sv.marker, lbl, b ? `Top PhenoAge lever · latest ${b.latest} ${b.unit} (${sv.change} ≈ ${sv.years} yrs)` : `Top PhenoAge lever (${sv.change} ≈ ${sv.years} yrs)`, `${lbl} biological age longevity human`);
+        }
+      }
+      if (!list.length) {
+        add('crp', 'hs-CRP', 'Core PhenoAge inflammation marker', 'high sensitivity C-reactive protein longevity exercise diet');
+        add('glucose', 'Fasting Glucose', 'Core PhenoAge metabolic marker', 'fasting glucose biological age longevity intervention');
+        add('apob', 'ApoB', 'Primary cardiovascular longevity marker', 'apolipoprotein B cardiovascular longevity intervention');
+      }
+      return list.slice(0, 4);
+    }
+
+    function generateBriefMarkdown(s) {
+      const lines = [];
+      lines.push(`# Personal Longevity Brief · ${localToday()}`);
+      if (s.clock && s.clock.points && s.clock.points.length) {
+        const p = s.clock.points[s.clock.points.length - 1];
+        const dir = p.delta < 0 ? `${Math.abs(p.delta).toFixed(1)} years younger` : `${Math.abs(p.delta).toFixed(1)} years older`;
+        lines.push(`## Biological Age (PhenoAge)`);
+        lines.push(`- **Latest PhenoAge:** **${p.phenoage.toFixed(1)} years** (${dir} than calendar age ${p.age.toFixed(1)}, draw of ${p.day}).`);
+        if (s.clock.sensitivity && s.clock.sensitivity.length) {
+          const levers = s.clock.sensitivity.filter(x => x.years < -0.15).slice(0, 3)
+            .map(x => `**${(MARKERS[x.marker] && MARKERS[x.marker].label) || x.marker}** (${x.change} → ${x.years.toFixed(1)} yrs)`).join(', ');
+          if (levers) lines.push(`- **Biggest levers:** ${levers}.`);
+        }
+      } else {
+        lines.push(`## Biological Age (PhenoAge)`);
+        lines.push(`- No complete PhenoAge draw yet. Upload a Quest or Labcorp PDF with **CBC w/ Diff + CMP + hs-CRP** (and set Date of Birth) on the **Data** tab.`);
+      }
+      const attn = (s.blood || []).filter(b => b.flag !== 'in range' || b.word === 'worsening');
+      if (attn.length) {
+        lines.push(`## Worth Your Attention`);
+        for (const b of attn) {
+          lines.push(`- **${b.label}:** ${b.latest} ${b.unit} (${b.flag}; typical ${b.ref[0]}–${b.ref[1]}${b.word ? '; trend: ' + b.word : ''}).`);
+        }
+      } else if ((s.blood || []).length) {
+        lines.push(`## Blood Work`);
+        lines.push(`- All **${s.blood.length}** tracked markers are currently in range with no worsening trends.`);
+      }
+      const imp = [...(s.blood || []).filter(b => b.word === 'improving'), ...(s.body || []).filter(b => b.word === 'improving')];
+      if (imp.length) {
+        lines.push(`## Improving`);
+        lines.push(`- ${imp.map(x => `**${x.label}**`).join(', ')}.`);
+      }
+      if (s.daily_order && s.daily_order.length) {
+        lines.push(`## Daily Order (Last 30 Days)`);
+        for (const d of s.daily_order) {
+          lines.push(`- **${d.step}** (${d.rule}): ${d.measured ? `${d.hit} of ${d.days} days (${d.pct}%)` : 'not measured yet'}.`);
+        }
+        if (s.calories && s.calories.intake_30d) {
+          lines.push(`- **Calories:** averaging **${s.calories.intake_30d} kcal/day**${s.calories.pct_below != null ? ` (${Math.abs(s.calories.pct_below)}% ${s.calories.pct_below >= 0 ? 'below' : 'above'} maintenance)` : ''}.`);
+        }
+      }
+      if (s.experiments && s.experiments.length) {
+        lines.push(`## Active Experiments`);
+        for (const ex of s.experiments.slice(0, 4)) {
+          lines.push(`- **${ex.name}** (${ex.label}): **${ex.result.verdict}**${ex.result.difference != null ? ` (${ex.result.baseline_mean} → ${ex.result.intervention_mean})` : ''}.`);
+        }
+      }
+      lines.push(`> Computed 100% offline from your own numbers — zero cloud, zero hallucinated figures.`);
+      return lines.join('\n');
+    }
+
+    if (p === '/api/brief') {
+      const s = buildSummary(state);
+      if (method === 'POST' || !state.plsi_brief) {
+        state.plsi_brief = { markdown: generateBriefMarkdown(s), updated: Math.floor(Date.now() / 1000) };
+        await G.CalerieDB.saveState();
+      }
+      return jsonResp({ markdown: state.plsi_brief.markdown, updated: state.plsi_brief.updated, dropped: '' });
+    }
+
+    if (p === '/api/research' && method === 'GET') {
+      const s = buildSummary(state);
+      const would_study = pickStudyTopics(s);
+      const topics = Array.isArray(state.plsi_research_topics) ? state.plsi_research_topics : [];
+      return jsonResp({ would_study, topics });
+    }
+
+    if (p === '/api/research/run' && method === 'POST') {
+      const s = buildSummary(state);
+      const would_study = pickStudyTopics(s);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const existing = new Map((state.plsi_research_topics || []).map(t => [t.topic, t]));
+      const results = [];
+      for (let i = 0; i < would_study.length; i++) {
+        const item = would_study[i];
+        let papers = [];
+        try { papers = await searchPubMed(state, item.query); } catch (e) { papers = []; }
+        results.push({ item, papers });
+        if (i < would_study.length - 1) await new Promise(r => setTimeout(r, 400));
+      }
+      for (const { item, papers } of results) {
+        const mdLines = [
+          `**Why PLSI picked ${item.label}:** ${item.facts}`,
+          papers.length ? `## Peer-Reviewed Studies (PubMed / Europe PMC)` : `## Offline Note`,
+        ];
+        if (papers.length) {
+          for (const pp of papers.slice(0, 4)) {
+            mdLines.push(`- **${pp.title}** *(${pp.journal || 'PubMed'}, ${pp.year || ''})*${pp.pmid ? ` — \`PMID ${pp.pmid}\`` : ''}`);
+            if (pp.abstract) mdLines.push(`> ${pp.abstract.slice(0, 260).trim()}…`);
+          }
+        } else {
+          mdLines.push(`- Offline or PubMed unreachable right now. Connect to the internet and tap **Run research now** to cache studies for 30 days.`);
+        }
+        existing.set(item.topic, { topic: item.topic, label: item.label, updated: nowSec, markdown: mdLines.join('\n') });
+      }
+      state.plsi_research_topics = Array.from(existing.values());
+      await G.CalerieDB.saveState();
+      return jsonResp({ ok: true, would_study, topics: state.plsi_research_topics });
     }
 
     if (p === '/api/ask' && method === 'POST') {
