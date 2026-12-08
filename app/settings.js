@@ -1,7 +1,7 @@
 /* Settings: targets, budget options, details, activity, reminders, units, theme, export, app. */
 'use strict';
 const TARGET_ROWS = [['kcal', 'Calories', 'var(--accent)', 'kcal'], ['protein', 'Protein', 'var(--protein)', 'g'], ['carbs', 'Carbs', 'var(--carbs)', 'g'],
-  ['fat', 'Fat', 'var(--fat)', 'g'], ['fiber', 'Fibre (at least)', 'var(--fiber)', 'g'], ['sugar', 'Sugar (at most)', 'var(--sugar)', 'g'], ['sodium', 'Sodium (at most)', 'var(--sodium)', 'mg']];
+  ['fat', 'Fat', 'var(--fat)', 'g'], ['fiber', 'Fiber (at least)', 'var(--fiber)', 'g'], ['sugar', 'Sugar (at most)', 'var(--sugar)', 'g'], ['sodium', 'Sodium (at most)', 'var(--sodium)', 'mg']];
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const time12 = t => { const [h, m] = String(t || '08:00').split(':').map(Number); return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`; };
 
@@ -18,14 +18,13 @@ function renderSettings(el) {
       <div style="flex:1;min-width:0"><b style="font-size:18px">${esc(p.name)}</b><div class="muted small" style="font-weight:600">Signed in on this ${isApp ? 'phone' : 'device'}${p.has_pin ? ' · PIN on' : ''}</div></div>
       <button class="btn sm soft" data-act="switchWho">Switch person</button></div>
     <div class="card list" style="margin-top:10px">
-      ${row('Name and colour', esc(p.name), 'editWho')}
-      ${row('PIN', p.has_pin ? 'On' : 'Off', 'editPin')}
-      ${row('Family sharing', Object.values(p.share).filter(Boolean).length + ' of 6 shared', 'famShare')}
+      ${row('Name & color', esc(p.name), 'editWho')}
+      ${row('Community & Local Group', 'Open Group tab', 'famShare')}
     </div>
     ${ios && !standalone ? `<div class="callout" style="margin-top:10px"><b>Add Forkcast to your Home Screen</b><br>Tap the Share button in Safari, then “Add to Home Screen”. It then opens full screen like an app.</div>` : ''}
     <div class="section"><h3>Daily targets</h3><span class="link">${p.custom_targets ? 'Custom' : 'Calculated'}</span></div>
     <div class="card list" style="margin-bottom:10px">
-      <button class="li" data-act="setDiet"><span class="k">Diet style<small>How your calories are shared between protein, carbs and fat</small></span><span class="v">${esc(p.diet_label || 'Balanced')}${icon('right')}</span></button>
+      <button class="li" data-act="setDiet"><span class="k">Diet style<small>How your calories are split between protein, carbs and fat</small></span><span class="v">${esc(p.diet_label || 'Balanced')}${icon('right')}</span></button>
     </div>
     <div class="card list">
       ${TARGET_ROWS.map(([k, l, c, u]) => `<button class="li" data-act="setTargets"><span class="k"><i class="dot" style="background:${c};margin-right:10px"></i>${macroLabel(k, l)}${k === 'carbs' && p.carbs_limit ? ' (at most)' : ''}</span><span class="v">${kindOf(k) === 'track' ? (KIND[k] === 'goal' ? 'no goal' : 'no limit') : fmt(t[k]) + ' ' + u}${icon('right')}</span></button>`).join('')}

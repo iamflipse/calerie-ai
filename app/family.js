@@ -87,39 +87,45 @@ async function renderFamily(el) {
       <button class="btn sm soft" id="commQrApp">${icon('share')}Share app</button>
     </header>
 
-    ${g ? `<div class="card" style="padding:16px;margin-bottom:12px">
+    ${g ? `<div class="comm-hero">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
           <div>
-            <div class="muted small" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em">Local Group${g.city ? ' · ' + esc(g.city) : ''}</div>
-            <div style="font-weight:800;font-size:20px;margin-top:2px">${esc(g.name)}</div>
-            ${g.meetup ? `<div style="margin-top:6px;font-size:13.5px;color:var(--muted)">Next meetup: <b>${esc(g.meetup)}</b></div>` : ''}
+            <div class="eyebrow">Local Group${g.city ? ' · ' + esc(g.city) : ''}</div>
+            <h3>${esc(g.name)}</h3>
+            ${g.meetup ? `<div class="sub">Next meetup · <strong style="color:#fff">${esc(g.meetup)}</strong></div>` : ''}
           </div>
-          <button class="btn sm soft" id="commEditGrp">Edit</button>
+          <button class="btn sm soft" id="commEditGrp" style="min-height:34px;padding:0 12px;font-size:12.5px">Edit</button>
         </div>
-        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
-          ${g.whatsapp_url ? `<a class="btn sm" href="${esc(g.whatsapp_url)}" target="_blank" rel="noopener" style="flex:1;text-decoration:none;text-align:center;background:#1F9D61;color:#fff">Open WhatsApp</a>` : ''}
-          <button class="btn sm ${g.whatsapp_url ? 'soft' : ''}" id="commInvite" style="flex:1">${icon('share')}Invite QR</button>
-          <button class="btn sm soft" id="commImportChk" style="flex:1">+ Check-in</button>
+        <div class="comm-row" style="margin-top:16px">
+          ${g.whatsapp_url ? `<a class="btn sm wa-btn" href="${esc(g.whatsapp_url)}" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">WhatsApp</a>` : ''}
+          <button class="btn sm soft" id="commInvite">Invite QR</button>
+          <button class="btn sm soft" id="commImportChk">+ Check-in</button>
         </div>
       </div>`
-    : `<div class="card" style="padding:16px;margin-bottom:12px">
-        <div style="font-weight:800;font-size:18px;margin-bottom:4px">Local Group or Household</div>
-        <p class="note" style="margin:0 0 12px">Start a local Calerie.ai chapter with friends, family, or a meetup crew — or join one with an invite code. No cloud server, no ads.</p>
-        <div style="display:flex;gap:8px">
-          <button class="btn" id="commCreateGrp" style="flex:1">Start a group</button>
-          <button class="btn soft" id="commJoinGrp" style="flex:1">Join with code</button>
+    : `<div class="comm-hero">
+        <div class="eyebrow">Peer-to-Peer · Zero Cloud</div>
+        <h3>Local Group or Household</h3>
+        <div class="sub">Start a local Calerie.ai chapter with friends, family, or a meetup crew — or join with an invite code.</div>
+        <div class="comm-row" style="margin-top:16px">
+          <button class="btn sm" id="commCreateGrp" style="background:#FFFFFF;color:#111316">Start a group</button>
+          <button class="btn sm soft" id="commJoinGrp">Join with code</button>
         </div>
       </div>`}
 
     <div class="section"><h3>Today’s Check-in</h3><span class="link">${allBoard.length} ${allBoard.length === 1 ? 'person' : 'people'}</span></div>
-    <div class="card" style="padding:14px 16px;margin-bottom:10px">
-      <div style="font-size:13.5px;font-weight:600;margin-bottom:10px">${esc(checkinLine)}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn sm" id="commWaChk" style="flex:1;background:#1F9D61;color:#fff">WhatsApp</button>
-        <button class="btn sm soft" id="commShareChk" style="flex:1">${icon('share')}Share</button>
-        <button class="btn sm soft" id="commImportChk2" style="flex:1">Paste friend’s</button>
+    <div class="card" style="padding:16px;margin-bottom:12px">
+      <div class="comm-stats">
+        <div class="comm-stat"><b>${me.streak}d</b><small>Streak</small></div>
+        <div class="comm-stat"><b>${fmt(me.steps)}</b><small>Steps</small></div>
+        <div class="comm-stat"><b>${me.daylight_min}m</b><small>Sun</small></div>
+        <div class="comm-stat"><b>${me.protein}g</b><small>Protein</small></div>
       </div>
-      <p class="note" style="margin:8px 0 0">Shares only steps, sunlight, protein &amp; streak. Blood work stays 100% private on your phone.</p>
+      <div class="comm-row">
+        <button class="btn sm wa-btn" id="commWaChk">WhatsApp</button>
+        <button class="btn sm soft" id="commShareChk">Share</button>
+        <button class="btn sm soft" id="commImportChk2">Paste</button>
+      </div>
+      <p class="note" style="margin:10px 2px 0;font-size:12px">Shares only steps, sunlight, protein &amp; streak. Blood work stays 100% private.</p>
     </div>
 
     ${allBoard.map(m => `<div class="card" style="padding:13px 15px;margin-bottom:8px">
@@ -158,10 +164,10 @@ async function renderFamily(el) {
     <div class="card" style="padding:16px">
       <div style="font-weight:800;font-size:16px;margin-bottom:4px">Give Calerie.ai to a friend</div>
       <p class="note" style="margin:0 0 12px">No App Store, no gatekeepers. Show your QR code at a meetup or start a local metabolic health group in your city.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn sm" id="commQrApp2" style="flex:1">Show QR</button>
-        <button class="btn sm" id="commWaApp" style="flex:1;background:#1F9D61;color:#fff">WhatsApp</button>
-        <a class="btn sm soft" href="https://iamflipse.github.io/calerie-ai/#community" target="_blank" rel="noopener" style="flex:1;text-decoration:none;text-align:center">Start a group</a>
+      <div class="comm-row">
+        <button class="btn sm" id="commQrApp2">Show QR</button>
+        <button class="btn sm wa-btn" id="commWaApp">WhatsApp</button>
+        <a class="btn sm soft" href="https://iamflipse.github.io/calerie-ai/#community" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">Start group</a>
       </div>
     </div>`;
 

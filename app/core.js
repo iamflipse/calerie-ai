@@ -397,7 +397,7 @@ function render() {
   app.innerHTML = `<div class="page" id="view"></div>
     <nav class="nav"><div class="in">
       <div class="tabs">
-        ${[['home', 'home', 'Home'], ['progress', 'chart', 'Progress'], ['plsi', 'spark', 'PLSI'], ['family', 'users', 'Community'], ['settings', 'gear', 'Settings']].map(([t, i, l]) =>
+        ${[['home', 'home', 'Home'], ['progress', 'chart', 'Trends'], ['plsi', 'spark', 'PLSI'], ['family', 'users', 'Group'], ['settings', 'gear', 'Settings']].map(([t, i, l]) =>
           `<button class="${S.tab === t ? 'on' : ''}" data-act="tab" data-tab="${t}">${icon(i)}${t === 'family' && unseen ? '<i class="badge"></i>' : ''}<span>${l}</span></button>`).join('')}
       </div>
       <button class="fab" data-act="add" aria-label="Log food">${icon('plus')}</button>

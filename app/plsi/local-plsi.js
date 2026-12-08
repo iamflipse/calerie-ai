@@ -347,11 +347,23 @@
       result: beforeAfter(daily[e.metric] || [], e.start, e.end, e.baseline_days || 30, e.direction || 'up')
     }));
 
-    // Daily order (Move / Sunlight)
+    // Daily order (Move / Sunlight) — matches plsi/web/index.html schema (step, rule, measured, hit, days, pct)
+    const steps30 = (daily.steps || []).slice(-30);
+    const sun30 = (daily.daylight_min || []).slice(-30);
+    const moveHit = steps30.filter(([, v]) => v >= 7000).length;
+    const sunHit = sun30.filter(([, v]) => v >= 20).length;
     const daily_order = [
-      { title: 'Move', metric: 'steps', target: '7,000+ steps', recent: (daily.steps || []).slice(-14).filter(([, v]) => v >= 7000).length, total: Math.min(14, (daily.steps || []).length) },
-      { title: 'Sunlight', metric: 'daylight_min', target: '20+ min outdoors', recent: (daily.daylight_min || []).slice(-14).filter(([, v]) => v >= 20).length, total: Math.min(14, (daily.daylight_min || []).length) }
+      { step: 'Move', rule: '7,000+ steps', measured: steps30.length > 0, hit: moveHit, days: steps30.length, pct: steps30.length ? Math.round((moveHit / steps30.length) * 100) : null },
+      { step: 'Sunlight', rule: '20+ min outdoors', measured: sun30.length > 0, hit: sunHit, days: sun30.length, pct: sun30.length ? Math.round((sunHit / sun30.length) * 100) : null }
     ];
+    const kcal30 = (daily.kcal_in || []).slice(-30).map(([, v]) => v);
+    const maint = prof.maintenance_kcal || (prof.targets && prof.targets.kcal) || 0;
+    const avgKcal = kcal30.length ? kcal30.reduce((a, b) => a + b, 0) / kcal30.length : null;
+    const calories = avgKcal != null ? {
+      intake_30d: Math.round(avgKcal),
+      pct_below: maint ? Math.round(((maint - avgKcal) / maint) * 100) : null,
+      caveat: kcal30.length < 7 ? `Based on ${kcal30.length} logged day${kcal30.length === 1 ? '' : 's'}.` : ''
+    } : null;
 
     return {
       profile: { id: 1, name: prof.name || 'Me', dob: prof.dob || '', sex: prof.sex || 'male', maintenance_kcal: prof.maintenance_kcal || (prof.targets && prof.targets.kcal) || 2200 },
@@ -364,7 +376,7 @@
         daily_from: body.length ? body.map(b => b.from).sort()[0] : null,
         daily_to: body.length ? body.map(b => b.to).sort().slice(-1)[0] : null
       },
-      clock, blood, body, calories: null, daily_order, experiments,
+      clock, blood, body, calories, daily_order, experiments,
       forecasts: { open: [], scored: [], hit_rate: null },
       discoveries,
       checks: !prof.dob ? ['Set your date of birth in Profile so biological age (PhenoAge) can be computed.'] : []
