@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Calerie" />
+  <meta name="theme-color" content="#faf9f4" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Calerie — Private Longevity App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300;400;500&family=Funnel+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: oklch(98.2% 0.006 95);
+      --paper-2: oklch(96.0% 0.006 95);
+      --ink: oklch(23% 0.035 245);
+      --ink-2: oklch(36% 0.035 245);
+      --muted: oklch(50% 0.025 240);
+      --rule: oklch(89.5% 0.008 230);
+      --accent: oklch(50% 0.12 234);
+      --accent-hi: oklch(44% 0.12 236);
+      --accent-ink: oklch(99% 0.003 95);
+      --accent-soft: oklch(94% 0.025 220);
+      --light: oklch(99.7% 0.004 95);
+      --good: oklch(52% 0.12 162);
+      --warn: oklch(58% 0.14 55);
+      --shadow: 10px 18px 34px -22px oklch(52% 0.09 220 / 0.32), 1px 2px 5px -2px oklch(40% 0.05 230 / 0.08);
+      --r-card: 20px;
+      --r-in: 12px;
+      --r-pill: 999px;
+      --font-display: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
+      --font-body: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink-2);
+      font: 400 16px/1.5 var(--font-body);
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+    h1, h2, h3 {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font-display);
+      font-weight: 400;
+      letter-spacing: -0.028em;
+      line-height: 1.06;
+    }
+    .app { max-width: 780px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px 24px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 18px; padding: 6px 4px;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-family: var(--font-display); font-size: 20px; font-weight: 500; color: var(--ink); }
+    .brand-dot { width: 16px; height: 16px; border-radius: 50%; border: 3.5px solid var(--accent); background: var(--light); }
+    .pill-priv {
+      font-size: 12.5px; font-weight: 500; color: var(--muted); padding: 6px 11px;
+      border-radius: var(--r-pill); background: var(--light); border: 1px solid var(--rule);
+      cursor: pointer;
+    }
+    .card {
+      background: var(--light); border: 1px solid var(--rule); border-radius: var(--r-card);
+      padding: 20px; box-shadow: var(--shadow); margin-bottom: 14px;
+    }
+    .card h2 { font-size: 24px; margin-bottom: 4px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+    .hero-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .big-num { font-family: var(--font-display); font-weight: 300; font-size: 56px; line-height: 0.96; color: var(--ink); letter-spacing: -0.04em; }
+    .delta { font-size: 16px; font-weight: 500; color: var(--good); margin-top: 6px; }
+    .delta.older { color: var(--warn); }
+    .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+    .kpi { padding: 13px 14px; border-radius: var(--r-in); background: var(--paper-2); border: 1px solid var(--rule); }
+    .kpi-k { font-size: 12.5px; color: var(--muted); display: block; }
+    .kpi-v { font-family: var(--font-display); font-size: 24px; color: var(--ink); display: block; margin-top: 2px; line-height: 1.1; }
+    .kpi-s { font-size: 12px; color: var(--muted); display: block; margin-top: 2px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px;
+      border: 0; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink);
+      font: 500 14.5px/1 var(--font-body); cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { background: var(--accent-hi); }
+    .btn--clear { background: var(--paper-2); color: var(--ink); border: 1px solid var(--rule); }
+    .btn--sm { min-height: 38px; padding: 0 15px; font-size: 13.5px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .panel { display: none; }
+    .panel.is-on { display: block; }
+    .list { margin-top: 10px; border-top: 1px solid var(--rule); }
+    .row { padding: 11px 0; border-bottom: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .row strong { color: var(--ink); font-weight: 500; font-size: 15px; }
+    .row small { color: var(--muted); font-size: 13px; }
+    .dropzone {
+      border: 1.5px dashed color-mix(in oklab, var(--accent) 45%, var(--rule));
+      border-radius: var(--r-card); padding: 26px 16px; text-align: center;
+      background: var(--paper); cursor: pointer;
+    }
+    .dropzone:hover { background: var(--accent-soft); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    label { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: var(--r-in); border: 1px solid var(--rule);
+      background: var(--paper); color: var(--ink); font: 400 15px/1.25 var(--font-body); outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); background: var(--light); }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); font-size: 11.5px; font-weight: 500; background: var(--accent-soft); color: var(--ink); }
+    .study { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+    .study a { color: var(--accent); font-weight: 500; text-decoration: none; font-size: 15.5px; }
+    .study p { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); line-height: 1.48; }
+    .notice { margin-top: 10px; font-size: 13.5px; font-weight: 500; color: var(--accent); min-height: 18px; }
+    .chart-box { margin: 14px 0 6px; }
+    /* Bottom mobile tab bar */
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+      background: color-mix(in oklab, var(--light) 94%, transparent);
+      border-top: 1px solid var(--rule);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      display: flex; justify-content: center;
+    }
+    .tabbar-inner { width: 100%; max-width: 780px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .tbtn {
+      border: 0; background: transparent; color: var(--muted); padding: 9px 6px;
+      border-radius: var(--r-in); font: 500 13.5px/1 var(--font-body); cursor: pointer;
+    }
+    .tbtn.is-on { background: var(--accent-soft); color: var(--ink); }
+    .modal-bg {
+      position: fixed; inset: 0; background: oklch(15% 0.02 240 / 0.45); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.is-open { display: flex; }
+    .modal-card { width: 100%; max-width: 440px; background: var(--light); border-radius: var(--r-card); padding: 22px; box-shadow: var(--shadow); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-dot"></span>Calerie</div>
+      <button type="button" class="pill-priv" id="btnSettings">100% On-Device · Settings</button>
+    </header>
+
+    <!-- TAB 1: TODAY / OVERVIEW -->
+    <section class="panel is-on" id="tab-today">
+      <div class="card">
+        <div class="hero-stat">
+          <div>
+            <h2>Biological Age</h2>
+            <p class="sub" id="bioSub" style="margin-bottom:8px;">Calculated on your phone from 9 routine blood markers</p>
+          </div>
+          <button type="button" class="btn btn--clear btn--sm" id="btnSample">Load Sample</button>
+        </div>
+        <div class="big-num" id="bioNum">—</div>
+        <div class="delta" id="bioDelta">Drop a Quest/Labcorp PDF in Labs or tap Load Sample.</div>
+        <div class="chart-box" id="bioChart"></div>
+        <div class="list" id="bioSens"></div>
+      </div>
+
+      <div class="card">
+        <h2>Today’s Habits</h2>
+        <p class="sub">Stored privately on your phone — zero cloud account.</p>
+        <div class="kpis">
+          <div class="kpi"><span class="kpi-k">Steps</span><span class="kpi-v" id="kSteps">0</span><span class="kpi-s">Target 7,000+</span></div>
+          <div class="kpi"><span class="kpi-k">Meals</span><span class="kpi-v" id="kKcal">0 kcal</span><span class="kpi-s" id="kProt">0g protein</span></div>
+          <div class="kpi"><span class="kpi-k">Sleep</span><span class="kpi-v" id="kSleep">—</span><span class="kpi-s">Target 7–9 h</span></div>
+          <div class="kpi"><span class="kpi-k">Sunlight</span><span class="kpi-v" id="kSun">—</span><span class="kpi-s">Target 20+ min</span></div>
+        </div>
+        <div class="notice" id="syncNotice"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LABS (PDF UPLOAD + MULTI-DRAW) -->
+    <section class="panel" id="tab-labs">
+      <div class="card">
+        <h2>Import Blood Work PDF</h2>
+        <p class="sub">Select a Quest or Labcorp PDF from your iPhone Files app. Parsed locally right on your phone — never uploaded.</p>
+        <div class="dropzone" id="pdfDrop">
+          <strong style="color:var(--ink); font-size:16px;">Tap to choose a Lab PDF</strong>
+          <p style="margin:5px 0 0; color:var(--muted); font-size:13.5px;">Extracts Albumin, Creatinine, Glucose, hs-CRP, Lymphs %, MCV, RDW, ALP, WBC</p>
+          <input type="file" id="pdfInput" accept=".pdf,application/pdf" style="display:none;" />
+        </div>
+        <div class="notice" id="pdfMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Blood Draw History</h2>
+        <p class="sub">Every draw automatically updates your Biological Age trajectory.</p>
+        <div class="list" id="drawsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEALS & STEPS -->
+    <section class="panel" id="tab-daily">
+      <div class="card">
+        <h2>Log Steps, Sleep &amp; Sunlight</h2>
+        <form id="habitForm">
+          <div class="grid-2">
+            <div><label>Date</label><input type="date" name="date" id="hDate" required /></div>
+            <div><label>Steps</label><input type="number" name="steps" placeholder="8500" required /></div>
+            <div><label>Sleep (hours)</label><input type="number" step="0.1" name="sleep" placeholder="7.6" /></div>
+            <div><label>Sunlight (min)</label><input type="number" name="sun" placeholder="25" /></div>
+          </div>
+          <div class="btn-row"><button class="btn" type="submit">Save Today</button></div>
+          <div class="notice" id="habitMsg"></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Log Meal (Macros &amp; Micros)</h2>
+        <form id="mealForm">
+          <div class="grid-2">
+            <div><label>Date</label><input type="date" name="date" id="mDate" required /></div>
+            <div><label>Meal</label><input type="text" name="what" placeholder="Salmon, broccoli, avocado" required /></div>
+            <div><label>Calories (kcal)</label><input type="number" name="kcal" placeholder="620" /></div>
+            <div><label>Protein (g)</label><input type="number" step="0.1" name="protein" placeholder="46" /></div>
+            <div><label>Carbs (g)</label><input type="number" step="0.1" name="carbs" placeholder="24" /></div>
+            <div><label>Fat (g)</label><input type="number" step="0.1" name="fat" placeholder="34" /></div>
+            <div><label>Fiber (g)</label><input type="number" step="0.1" name="fiber" placeholder="10" /></div>
+            <div><label>Micronutrients</label><input type="text" name="micros" placeholder="Omega-3, potassium, folate" /></div>
+          </div>
+          <div class="btn-row"><button class="btn" type="submit">Save Meal</button></div>
+          <div class="notice" id="mealMsg"></div>
+        </form>
+        <div class="list" id="mealsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PUBMED RESEARCH -->
+    <section class="panel" id="tab-research">
+      <div class="card">
+        <h2>Peer-Reviewed Research</h2>
+        <p class="sub">Direct live search of public PubMed (Europe PMC) studies — no API key, no personal data sent.</p>
+        <form id="resForm" style="display:flex; gap:8px;">
+          <input type="text" id="resQuery" value="hs-CRP walking longevity" required />
+          <button class="btn" type="submit">Search</button>
+        </form>
+        <div id="resOut" style="margin-top:12px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Bottom Mobile Tab Bar -->
+  <nav class="tabbar" aria-label="Main navigation">
+    <div class="tabbar-inner" id="tabbar">
+      <button class="tbtn is-on" data-tab="today">Today</button>
+      <button class="tbtn" data-tab="labs">Labs</button>
+      <button class="tbtn" data-tab="daily">Meals &amp; Steps</button>
+      <button class="tbtn" data-tab="research">Research</button>
+    </div>
+  </nav>
+
+  <!-- Settings & Backup Modal -->
+  <div class="modal-bg" id="settingsModal">
+    <div class="modal-card">
+      <h2 style="font-size:24px; margin-bottom:6px;">Your Private Data</h2>
+      <p class="sub">Everything is saved strictly on this phone. Export a backup anytime.</p>
+      <form id="profileForm">
+        <div class="grid-2">
+          <div><label>Birth Year</label><input type="number" id="pBirthYear" value="1976" min="1920" max="2015" /></div>
+          <div><label>Sex</label><select id="pSex"><option value="M">Male</option><option value="F">Female</option></select></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn--sm" type="submit">Save Profile</button>
+          <button type="button" class="btn btn--clear btn--sm" id="btnExport">Export JSON</button>
+          <button type="button" class="btn btn--clear btn--sm" id="btnReset">Reset Data</button>
+          <button type="button" class="btn btn--clear btn--sm" id="btnCloseModal">Close</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- pdf.js for 100% client-side Quest/Labcorp PDF parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const STORE_KEY = 'calerie_pwa_v1';
+    const todayStr = new Date().toISOString().slice(0, 10);
+    document.getElementById('hDate').value = todayStr;
+    document.getElementById('mDate').value = todayStr;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { profile: { birthYear: 1976, sex: 'M' }, draws: [], habits: [], meals: [] };
+    }
+    let state = loadState();
+    function saveState() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    }
+
+    // Exact Levine (2018) PhenoAge equation (canonical units: albumin g/L, creatinine umol/L,
+    // glucose mmol/L, crp mg/dL, lymph %, mcv fL, rdw %, alp U/L, wbc 10^9/L, age yr)
+    function computePhenoAge(m, age) {
+      const crp = Math.max(Number(m.crp), 0.001);
+      const xb = -19.9067
+        - 0.0336 * m.albumin
+        + 0.0095 * m.creatinine
+        + 0.1953 * m.glucose
+        + 0.0954 * Math.log(crp)
+        - 0.0120 * m.lymph
+        + 0.0268 * m.mcv
+        + 0.3306 * m.rdw
+        + 0.0019 * m.alp
+        + 0.0554 * m.wbc
+        + 0.0804 * age;
+      const mort = 1 - Math.exp((-Math.exp(xb) * (Math.exp(120 * 0.0076927) - 1)) / 0.0076927);
+      const clamped = Math.min(Math.max(mort, 1e-12), 1 - 1e-12);
+      return 141.50225 + Math.log(-0.00553 * Math.log(1 - clamped)) / 0.090165;
+    }
+
+    function ageOnDate(birthYear, isoDate) {
+      const y = Number(String(isoDate).slice(0, 4)) || new Date().getFullYear();
+      const mo = Number(String(isoDate).slice(5, 7)) || 6;
+      return (y - birthYear) + (mo - 6) / 12;
+    }
+
+    // Handle private Apple Shortcut #sync= URL hash (never leaves the phone)
+    function checkShortcutSync() {
+      const h = location.hash || '';
+      if (!h.startsWith('#sync=')) return;
+      try {
+        const params = new URLSearchParams(h.slice(6));
+        const d = params.get('date') || todayStr;
+        const rec = {
+          date: d,
+          steps: Number(params.get('steps') || 0),
+          sleep: params.get('sleep') ? Number(params.get('sleep')) : null,
+          sun: params.get('sun') ? Number(params.get('sun')) : null
+        };
+        state.habits = state.habits.filter(x => x.date !== d);
+        state.habits.unshift(rec);
+        saveState();
+        history.replaceState(null, '', location.pathname);
+        document.getElementById('syncNotice').textContent = 'Synced from Apple Health Shortcut (' + d + ').';
+      } catch (e) {}
+    }
+
+    function renderChart(points) {
+      if (points.length < 2) return '';
+      const w = 640, h = 150, pad = 26;
+      const ys = points.flatMap(p => [p.pa, p.age]);
+      const yMin = Math.min(...ys) - 2, yMax = Math.max(...ys) + 2;
+      const X = i => pad + (i / (points.length - 1)) * (w - pad * 2);
+      const Y = v => h - pad - ((v - yMin) / (yMax - yMin || 1)) * (h - pad * 2);
+      const paPts = points.map((p, i) => `${X(i).toFixed(1)},${Y(p.pa).toFixed(1)}`).join(' ');
+      const agePts = points.map((p, i) => `${X(i).toFixed(1)},${Y(p.age).toFixed(1)}`).join(' ');
+      const dots = points.map((p, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.pa).toFixed(1)}" r="4.5" fill="oklch(50% 0.12 234)"/>`).join('');
+      const labels = points.map((p, i) => `<text x="${X(i).toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="11" fill="oklch(50% 0.025 240)">${p.date.slice(0, 7)}</text>`).join('');
+      return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Biological age trend">
+        <polyline fill="none" stroke="oklch(75% 0.02 230)" stroke-dasharray="4 4" stroke-width="1.6" points="${agePts}"/>
+        <polyline fill="none" stroke="oklch(50% 0.12 234)" stroke-width="2.6" points="${paPts}"/>
+        ${dots}${labels}
+      </svg>`;
+    }
+
+    function render() {
+      document.getElementById('pBirthYear').value = state.profile.birthYear;
+      document.getElementById('pSex').value = state.profile.sex;
+
+      // Biological Age from draws
+      const sortedDraws = [...state.draws].sort((a, b) => a.date.localeCompare(b.date));
+      const pts = sortedDraws.map(d => {
+        const age = ageOnDate(state.profile.birthYear, d.date);
+        const pa = computePhenoAge(d.markers, age);
+        return { date: d.date, age, pa, delta: pa - age, markers: d.markers };
+      });
+
+      if (pts.length) {
+        const last = pts[pts.length - 1];
+        document.getElementById('bioNum').textContent = last.pa.toFixed(1) + ' yr';
+        const dEl = document.getElementById('bioDelta');
+        dEl.className = 'delta' + (last.delta > 0 ? ' older' : '');
+        dEl.textContent = last.delta <= 0
+          ? `${Math.abs(last.delta).toFixed(1)} years younger than calendar age (${last.age.toFixed(1)})`
+          : `${last.delta.toFixed(1)} years older than calendar age (${last.age.toFixed(1)})`;
+        document.getElementById('bioChart').innerHTML = renderChart(pts);
+        const m = last.markers;
+        const deltas = [
+          ['RDW (−0.5%)', computePhenoAge({ ...m, rdw: m.rdw - 0.5 }, last.age) - last.pa],
+          ['Albumin (+2 g/L)', computePhenoAge({ ...m, albumin: m.albumin + 2 }, last.age) - last.pa],
+          ['hs-CRP (halved)', computePhenoAge({ ...m, crp: m.crp * 0.5 }, last.age) - last.pa],
+          ['Glucose (−0.5 mmol/L)', computePhenoAge({ ...m, glucose: m.glucose - 0.5 }, last.age) - last.pa],
+        ].sort((a, b) => a[1] - b[1]);
+        document.getElementById('bioSens').innerHTML = deltas.map(([k, v]) =>
+          `<div class="row"><span>${k}</span><strong>${v.toFixed(2)} yr</strong></div>`
+        ).join('');
+      } else {
+        document.getElementById('bioNum').textContent = '—';
+        document.getElementById('bioDelta').textContent = 'Import a Quest/Labcorp PDF in Labs or tap Load Sample.';
+        document.getElementById('bioChart').innerHTML = '';
+        document.getElementById('bioSens').innerHTML = '';
+      }
+
+      // Today KPIs
+      const latestHabit = [...state.habits].sort((a, b) => b.date.localeCompare(a.date))[0];
+      document.getElementById('kSteps').textContent = latestHabit ? Number(latestHabit.steps || 0).toLocaleString() : '0';
+      document.getElementById('kSleep').textContent = latestHabit && latestHabit.sleep ? latestHabit.sleep + ' h' : '—';
+      document.getElementById('kSun').textContent = latestHabit && latestHabit.sun ? latestHabit.sun + ' m' : '—';
+
+      const todayMeals = state.meals.filter(m => m.date === todayStr);
+      const totKcal = todayMeals.reduce((s, m) => s + (Number(m.kcal) || 0), 0);
+      const totProt = todayMeals.reduce((s, m) => s + (Number(m.protein) || 0), 0);
+      document.getElementById('kKcal').textContent = Math.round(totKcal).toLocaleString() + ' kcal';
+      document.getElementById('kProt').textContent = Math.round(totProt) + 'g protein today';
+
+      // Draws list
+      document.getElementById('drawsList').innerHTML = pts.length
+        ? pts.slice().reverse().map(p => `<div class="row"><div><strong>${p.date}</strong><br><small>Glucose ${(p.markers.glucose / 0.0555).toFixed(0)} mg/dL · hs-CRP ${(p.markers.crp * 10).toFixed(2)} mg/L</small></div><strong>${p.pa.toFixed(1)} yr</strong></div>`).join('')
+        : '<div class="row"><small>No blood draws imported yet.</small></div>';
+
+      // Meals list
+      document.getElementById('mealsList').innerHTML = state.meals.length
+        ? state.meals.slice(0, 12).map(m => `<div class="row"><div><strong>${m.what}</strong><br><small>${m.date}${m.micros ? ' · ' + m.micros : ''}</small></div><small>${m.kcal || 0} kcal · ${m.protein || 0}g P</small></div>`).join('')
+        : '<div class="row"><small>No meals logged yet.</small></div>';
+    }
+
+    // Tabs
+    document.querySelectorAll('#tabbar .tbtn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#tabbar .tbtn').forEach(b => b.classList.remove('is-on'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('is-on'));
+        btn.classList.add('is-on');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('is-on');
+      });
+    });
+
+    // Sample data
+    document.getElementById('btnSample').addEventListener('click', () => {
+      state.profile = { birthYear: 1976, sex: 'M' };
+      state.draws = [
+        { date: '2023-06-15', markers: { albumin: 43, creatinine: 84, glucose: 5.4, crp: 0.18, lymph: 29, mcv: 91, rdw: 13.1, alp: 74, wbc: 6.2 } },
+        { date: '2024-06-15', markers: { albumin: 45, creatinine: 81, glucose: 5.1, crp: 0.11, lymph: 31, mcv: 90, rdw: 12.7, alp: 68, wbc: 5.8 } },
+        { date: '2025-06-15', markers: { albumin: 46, creatinine: 79, glucose: 4.9, crp: 0.07, lymph: 33, mcv: 89, rdw: 12.4, alp: 64, wbc: 5.4 } },
+        { date: '2026-06-15', markers: { albumin: 47, creatinine: 78, glucose: 4.8, crp: 0.05, lymph: 34, mcv: 88.5, rdw: 12.1, alp: 61, wbc: 5.2 } }
+      ];
+      state.habits = [{ date: todayStr, steps: 8640, sleep: 7.7, sun: 26 }];
+      state.meals = [
+        { date: todayStr, what: 'Wild salmon, roasted broccoli, avocado', kcal: 640, protein: 48, carbs: 22, fat: 36, fiber: 11, micros: 'Omega-3, potassium, folate' },
+        { date: todayStr, what: 'Greek yogurt, blueberries, walnuts', kcal: 460, protein: 32, carbs: 34, fat: 22, fiber: 8, micros: 'Calcium, magnesium, polyphenols' }
+      ];
+      saveState();
+      render();
+    });
+
+    // Client-side Quest/Labcorp PDF parser
+    const pdfDrop = document.getElementById('pdfDrop');
+    const pdfInput = document.getElementById('pdfInput');
+    pdfDrop.addEventListener('click', () => pdfInput.click());
+    pdfInput.addEventListener('change', async () => {
+      const file = pdfInput.files[0];
+      if (!file) return;
+      const msg = document.getElementById('pdfMsg');
+      msg.textContent = 'Reading PDF privately on your phone…';
+      try {
+        if (!window.pdfjsLib) throw new Error('PDF reader still loading — try again in a second.');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        let fullText = '';
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          fullText += content.items.map(it => it.str).join(' ') + '\n';
+        }
+        const grab = (re) => {
+          const m = fullText.match(re);
+          return m ? parseFloat(m[1]) : null;
+        };
+        let alb = grab(/albumin\s+([0-9]+\.?[0-9]*)/i);
+        let creat = grab(/creatinine\s+([0-9]+\.?[0-9]*)/i);
+        let gluc = grab(/glucose\s+([0-9]+\.?[0-9]*)/i);
+        let crp = grab(/(?:hs-?crp|c-reactive protein)\s+[<>]?\s*([0-9]+\.?[0-9]*)/i);
+        let lymph = grab(/lymph(?:s|ocytes)?\s*%?\s+([0-9]+\.?[0-9]*)/i);
+        let mcv = grab(/\bmcv\b\s+([0-9]+\.?[0-9]*)/i);
+        let rdw = grab(/\brdw\b\s+([0-9]+\.?[0-9]*)/i);
+        let alp = grab(/(?:alkaline phosphatase|\balp\b)\s+([0-9]+\.?[0-9]*)/i);
+        let wbc = grab(/\bwbc\b\s+([0-9]+\.?[0-9]*)/i);
+
+        const found = [alb, creat, gluc, crp, lymph, mcv, rdw, alp, wbc].filter(x => x !== null).length;
+        if (found < 9) {
+          msg.textContent = `Found ${found}/9 PhenoAge markers in ${file.name}. Make sure the PDF is a text lab report (not a scanned photo) with CBC, CMP, and hs-CRP.`;
+          return;
+        }
+        // Convert standard US units to canonical units
+        if (alb < 10) alb *= 10;
+        if (creat < 15) creat *= 88.42;
+        if (gluc > 30) gluc *= 0.0555062167;
+        if (crp > 0.5) crp /= 10; // mg/L -> mg/dL
+
+        state.draws.push({ date: todayStr, markers: { albumin: alb, creatinine: creat, glucose: gluc, crp, lymph, mcv, rdw, alp, wbc } });
+        saveState();
+        render();
+        msg.textContent = `Imported all 9 PhenoAge markers from ${file.name} — Biological Age updated.`;
+      } catch (err) {
+        msg.textContent = 'Could not read PDF: ' + err.message;
+      }
+    });
+
+    // Log habits
+    document.getElementById('habitForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target).entries());
+      state.habits = state.habits.filter(x => x.date !== f.date);
+      state.habits.unshift({ date: f.date, steps: Number(f.steps || 0), sleep: f.sleep ? Number(f.sleep) : null, sun: f.sun ? Number(f.sun) : null });
+      saveState();
+      render();
+      document.getElementById('habitMsg').textContent = 'Saved on your phone.';
+    });
+
+    // Log meals
+    document.getElementById('mealForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target).entries());
+      state.meals.unshift({ date: f.date, what: f.what, kcal: Number(f.kcal || 0), protein: Number(f.protein || 0), carbs: Number(f.carbs || 0), fat: Number(f.fat || 0), fiber: Number(f.fiber || 0), micros: f.micros || '' });
+      saveState();
+      render();
+      e.target.reset();
+      document.getElementById('mDate').value = todayStr;
+      document.getElementById('mealMsg').textContent = 'Meal saved on your phone.';
+    });
+
+    // Live PubMed (Europe PMC) search — clean parsing, zero [object Object]
+    document.getElementById('resForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const out = document.getElementById('resOut');
+      out.innerHTML = '<small style="color:var(--muted);">Searching PubMed…</small>';
+      const q = document.getElementById('resQuery').value.trim();
+      try {
+        const url = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=' +
+          encodeURIComponent(`(${q}) AND HAS_ABSTRACT:y AND SRC:MED`) +
+          '&resultType=core&format=json&pageSize=6';
+        const data = await fetch(url).then(r => r.json());
+        const results = (data.resultList && data.resultList.result) || [];
+        if (!results.length) {
+          out.innerHTML = '<small>No matching peer-reviewed studies found.</small>';
+          return;
+        }
+        out.innerHTML = results.map(r => {
+          const title = String(r.title || 'Untitled').replace(/<[^>]+>/g, '');
+          const abs = String(r.abstractText || '').replace(/<[^>]+>/g, '').slice(0, 260) + '…';
+          const pmid = r.pmid || '';
+          const link = pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : 'https://europepmc.org/';
+          const kind = /\b(randomized|clinical trial|participants|cohort|adults)\b/i.test(abs) ? 'Human study' : /\b(mice|mouse|rats|murine)\b/i.test(abs) ? 'Animal / lab' : 'Study';
+          return `<div class="study">
+            <div style="margin-bottom:4px;"><span class="tag">${kind}</span> <small style="color:var(--muted); margin-left:6px;">${r.journalTitle || 'PubMed'} · ${r.pubYear || ''}</small></div>
+            <a href="${link}" target="_blank" rel="noopener">${title}</a>
+            <p>${abs}</p>
+          </div>`;
+        }).join('');
+      } catch (err) {
+        out.innerHTML = '<small>Could not reach PubMed right now.</small>';
+      }
+    });
+
+    // Settings modal
+    const modal = document.getElementById('settingsModal');
+    document.getElementById('btnSettings').addEventListener('click', () => modal.classList.add('is-open'));
+    document.getElementById('btnCloseModal').addEventListener('click', () => modal.classList.remove('is-open'));
+    document.getElementById('profileForm').addEventListener('submit', e => {
+      e.preventDefault();
+      state.profile.birthYear = Number(document.getElementById('pBirthYear').value) || 1976;
+      state.profile.sex = document.getElementById('pSex').value;
+      saveState();
+      render();
+      modal.classList.remove('is-open');
+    });
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'calerie-private-backup-' + todayStr + '.json';
+      a.click();
+    });
+    document.getElementById('btnReset').addEventListener('click', () => {
+      if (!confirm('Erase all local Calerie data on this phone?')) return;
+      localStorage.removeItem(STORE_KEY);
+      state = loadState();
+      render();
+      modal.classList.remove('is-open');
+    });
+
+    checkShortcutSync();
+    render();
+  </script>
+</body>
+</html>
