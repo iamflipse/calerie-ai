@@ -320,12 +320,12 @@ async function renderFamily(el, skipAutoSync = false) {
           <div>
             <div class="eyebrow">Encrypted Live Group${g.city ? ' · ' + esc(g.city) : ''}</div>
             <h3>${esc(g.name)}</h3>
-            ${g.meetup ? `<div class="sub">Next meetup · <strong style="color:#fff">${esc(g.meetup)}</strong></div>` : '<div class="sub">End-to-end encrypted · zero accounts</div>'}
+            ${g.meetup ? `<div class="sub">Next meetup · <strong style="color:var(--ink)">${esc(g.meetup)}</strong></div>` : '<div class="sub">End-to-end encrypted · zero accounts</div>'}
           </div>
           <button class="btn sm soft" id="commEditGrp" style="min-height:34px;padding:0 12px;font-size:12.5px">Edit</button>
         </div>
         <div class="comm-row" style="margin-top:16px">
-          <button class="btn sm" id="commInvite" style="background:#FFFFFF;color:#111316">Invite QR</button>
+          <button class="btn sm" id="commInvite" style="background:var(--btn);color:var(--btn-ink)">Invite QR</button>
           <button class="btn sm soft" id="commSync">${_syncBusy ? 'Syncing…' : 'Sync now'}</button>
         </div>
       </div>`
@@ -334,7 +334,7 @@ async function renderFamily(el, skipAutoSync = false) {
         <h3>Live Local Group</h3>
         <div class="sub">Start a group or scan a friend’s QR code. Up to 60+ people automatically sync Steps, Sunlight, Protein, Streaks, Cheers &amp; Shared Meals — blood work never leaves your phone.</div>
         <div class="comm-row" style="margin-top:16px">
-          <button class="btn sm" id="commCreateGrp" style="background:#FFFFFF;color:#111316">Start a group</button>
+          <button class="btn sm" id="commCreateGrp" style="background:var(--btn);color:var(--btn-ink)">Start a group</button>
           <button class="btn sm soft" id="commScanGrp">Scan QR</button>
         </div>
       </div>`}
