@@ -412,7 +412,7 @@ ACT.tab = async b => {
 
 async function boot() {
   history.replaceState({ depth: 0 }, '');
-  if ('serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net') navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net' && location.hostname !== 'app.calerie.local') navigator.serviceWorker.register('./sw.js').catch(() => {});
   try {
     // who is this device signed in as? Nobody yet: show "Who's using this?"
     let me = null;
