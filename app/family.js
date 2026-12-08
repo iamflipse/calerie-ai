@@ -112,7 +112,9 @@ async function syncGroupLive(meRow, silent = true) {
       daylight_min: meRow.daylight_min,
       protein: meRow.protein,
       kcal: meRow.kcal,
-      streak: meRow.streak
+      streak: meRow.streak,
+      invited_by: g.invited_by || '',
+      invited_by_name: g.invited_by_name || ''
     }).catch(() => {});
 
     // 2. Fetch & decrypt all group events from the last 7 days
@@ -121,6 +123,10 @@ async function syncGroupLive(meRow, silent = true) {
     const byMember = new Map();
     const cheerCounts = new Map();
     const mealsById = new Map();
+    const chatById = new Map();
+    for (const old of (g.messages || [])) {
+      if (old && old.id) chatById.set(old.id, old);
+    }
 
     // Sort oldest -> newest so latest update per member wins
     events.sort((a, b) => a.created_at - b.created_at);
@@ -138,12 +144,23 @@ async function syncGroupLive(meRow, silent = true) {
           protein: Math.round(Number(p.protein) || 0),
           kcal: Math.round(Number(p.kcal) || 0),
           streak: Number(p.streak) || 0,
+          invited_by: String(p.invited_by || '').slice(0, 80),
+          invited_by_name: String(p.invited_by_name || '').slice(0, 40),
           cheers: 0,
           ts: ev.created_at * 1000
         });
       } else if (p.type === 'cheer' && p.day === day && p.target) {
         const key = `${p.target}:${ev.pubkey}`;
         cheerCounts.set(key, p.target);
+      } else if (p.type === 'chat' && p.msg_id && p.text) {
+        chatById.set(String(p.msg_id), {
+          id: String(p.msg_id),
+          pubkey: ev.pubkey,
+          name: String(p.name || 'Member').slice(0, 40),
+          color: p.color || '#0E9F9E',
+          text: String(p.text).slice(0, 500),
+          ts: Number(p.ts) || (ev.created_at * 1000)
+        });
       } else if (p.type === 'meal' && p.meal_id) {
         mealsById.set(p.meal_id, {
           id: p.meal_id,
@@ -164,6 +181,7 @@ async function syncGroupLive(meRow, silent = true) {
     }
 
     g.members = Array.from(byMember.values());
+    g.messages = Array.from(chatById.values()).sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-60);
     g.shared_meals = Array.from(mealsById.values()).slice(-20);
     g.last_sync = Date.now();
     await window.CalerieDB.saveState();
@@ -259,9 +277,16 @@ async function renderFamily(el, skipAutoSync = false) {
   const g = d.group;
   const me = d.me;
   const members = d.members || [];
+  const messages = d.messages || [];
+  const myPub = d.my_pubkey || 'me';
   const allBoard = [me, ...members];
   const todayMeals = d.today_meals || [];
   const sharedMeals = d.shared_meals || [];
+  const hasInvites = allBoard.some(m => (m.tree_invites || 0) > 0);
+  const fmtChatTime = ts => {
+    try { return new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  };
   const prettyDay = dparse(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const checkinText = `Calerie.ai · ${prettyDay}\n🔥 ${me.streak}-day streak · ${fmt(me.steps)} steps · ${me.daylight_min}m sun · ${me.protein}g protein`;
 
@@ -328,25 +353,62 @@ async function renderFamily(el, skipAutoSync = false) {
       </div>
     </div>
 
+    ${me.invited_by_name || (me.tree_invites || 0) > 0 ? `<div class="muted small" style="margin:-4px 2px 10px;font-weight:600">
+      ${me.invited_by_name ? `Invited by <b>${esc(me.invited_by_name)}</b>` : ''}${me.invited_by_name && (me.tree_invites || 0) > 0 ? ' · ' : ''}${(me.tree_invites || 0) > 0 ? `<b>${me.direct_invites}</b> direct · <b>${me.tree_invites}</b> in your invite tree` : ''}
+    </div>` : ''}
+
     ${members.length ? members.map(m => `<div class="card" style="padding:13px 15px;margin-bottom:8px">
       <div style="display:flex;align-items:center;gap:10px">
         ${avatar(m)}
         <div style="flex:1;min-width:0">
-          <div style="font-weight:800;font-size:15px">${esc(m.name)}</div>
+          <div style="font-weight:800;font-size:15px">${esc(m.name)}${(m.tree_invites || 0) > 0 ? ` <span class="muted small" style="font-weight:700">· ${m.direct_invites} invited</span>` : ''}</div>
           <div class="muted small" style="margin-top:2px;font-weight:600">
             ${fmt(m.steps)} steps · ${m.daylight_min}m sun · ${m.protein}g P · 🔥 ${m.streak}
           </div>
+          ${m.invited_by_name ? `<div class="muted small" style="margin-top:2px;font-size:11.5px">Sponsored by ${esc(m.invited_by_name)}</div>` : ''}
         </div>
         <button class="btn sm soft" data-cheer="${esc(m.id)}">👏 ${m.cheers || 0}</button>
       </div>
     </div>`).join('')
     : (g && g.key ? `<div class="card" style="padding:14px 16px;margin-bottom:12px"><p class="note" style="margin:0">Tap <b>Invite QR</b> above and have friends scan your screen — their live steps, sunlight, protein &amp; streaks will appear here automatically.</p></div>` : '')}
 
+    ${g && g.key ? `
+      <div class="section"><h3>Group Chat</h3><span class="link">E2E encrypted</span></div>
+      <div class="card" style="padding:14px 14px 12px;margin-bottom:10px">
+        <div id="commChatFeed" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;padding-right:2px">
+          ${messages.length ? messages.map(msg => {
+            const mine = msg.pubkey === myPub || msg.pubkey === 'me';
+            return `<div style="display:flex;flex-direction:column;align-items:${mine ? 'flex-end' : 'flex-start'}">
+              <div style="font-size:11px;font-weight:700;color:var(--muted);margin:0 4px 2px;display:flex;align-items:center;gap:5px">
+                <span style="width:7px;height:7px;border-radius:50%;background:${esc(msg.color || '#FF6B2C')};display:inline-block"></span>
+                <span>${esc(msg.name)}${mine ? ' (you)' : ''}</span>
+                <span style="font-weight:500">${fmtChatTime(msg.ts)}</span>
+              </div>
+              <div style="max-width:85%;padding:8px 12px;border-radius:14px;font-size:13.5px;line-height:1.4;word-break:break-word;background:${mine ? 'var(--btn)' : 'var(--bg)'};color:${mine ? 'var(--btn-ink)' : 'var(--ink)'};border:1px solid var(--line)">${esc(msg.text)}</div>
+            </div>`;
+          }).join('') : `<div class="muted small" style="text-align:center;padding:10px 0">No messages yet — say hi to ${esc(g.name)}.</div>`}
+        </div>
+        <div style="display:flex;gap:8px">
+          <input class="inp" id="commChatInp" placeholder="Message ${esc(g.name)}…" maxlength="500" style="height:42px;font-size:14px;flex:1">
+          <button class="btn sm" id="commChatSend" style="height:42px;padding:0 16px">Send</button>
+        </div>
+      </div>
+    ` : ''}
+
     ${members.length ? `
       <div class="section"><h3>Leaderboards</h3><span class="link">today</span></div>
       ${boardHtml('Steps', d.boards.steps, '')}
       ${boardHtml('Outdoor Sunlight', d.boards.sunlight, 'm')}
       ${boardHtml('Streak', d.boards.streak, 'd')}
+      ${hasInvites ? `<div class="card" style="padding:14px 16px;margin-bottom:10px">
+        <div style="font-weight:800;font-size:15px;margin-bottom:8px">Sponsors &amp; Invite Tree</div>
+        ${d.boards.invites.filter(r => r.tree > 0).map((r, i) => `<div class="lb ${r.me ? 'me' : ''}">
+          <span class="rk">${i + 1}</span>${avatar(r)}
+          <span class="nm">${esc(r.name)}${r.me ? ' (you)' : ''}</span>
+          <span class="muted small" style="margin-right:6px;white-space:nowrap">${r.direct} direct</span>
+          <b>${r.tree} total</b>
+        </div>`).join('')}
+      </div>` : ''}
     ` : ''}
 
     ${sharedMeals.length ? `
@@ -437,14 +499,41 @@ async function renderFamily(el, skipAutoSync = false) {
     };
   }
 
+  const chatFeed = $('#commChatFeed', el);
+  if (chatFeed) chatFeed.scrollTop = chatFeed.scrollHeight;
+
+  const sendChat = async () => {
+    const inp = $('#commChatInp', el);
+    if (!inp || !g || !g.key) return;
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    const state = await window.CalerieDB.loadState();
+    const id = await ensureIdentity(state);
+    const msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const ts = Date.now();
+    await POST('/api/community/chat', { id: msgId, name: me.name, color: me.color, text, ts });
+    if (S.tab === 'family') renderFamily(el, true);
+    window.CalerieSync && window.CalerieSync.publishEncrypted(id, g.key, `chat:${msgId}`, {
+      type: 'chat', msg_id: msgId, name: me.name, color: me.color, text, ts
+    }).catch(() => {});
+  };
+  if ($('#commChatSend', el)) $('#commChatSend', el).onclick = sendChat;
+  if ($('#commChatInp', el)) {
+    $('#commChatInp', el).onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } };
+  }
+
   if ($('#commInvite', el)) {
-    $('#commInvite', el).onclick = () => {
+    $('#commInvite', el).onclick = async () => {
+      const state = await window.CalerieDB.loadState();
+      const id = await ensureIdentity(state);
       const link = APP_SHARE_BASE + '#join=' + b64uEncode({
-        name: g.name, city: g.city || '', meetup: g.meetup || '', key: g.key
+        name: g.name, city: g.city || '', meetup: g.meetup || '', key: g.key,
+        by: id ? id.pubkey : '', by_name: me.name || ''
       });
       const svg = renderQrSvg(link);
       const sh = openSheet(`<h2>Invite to ${esc(g.name)}</h2>
-        <p class="note" style="margin:0 0 12px">Have friends scan this QR code (in Calerie → Group → Scan QR, or iPhone Camera) or tap the invite link. Key stays end-to-end encrypted.</p>
+        <p class="note" style="margin:0 0 12px">Have friends scan this QR code (in Calerie → Group → Scan QR, or iPhone Camera) or tap the invite link. Automatically tracks you as their sponsor.</p>
         ${svg ? `<div style="background:#fff;padding:16px;border-radius:18px;max-width:230px;margin:0 auto 12px">${svg}</div>` : ''}
         <button class="btn" id="grpshare">${icon('share')}Share invite link</button>`, { panel: true });
       $('#grpshare', sh).onclick = () => shareOrCopy(`Join ${g.name}`, `Join ${g.name} on Calerie.ai:`, link);
@@ -531,4 +620,5 @@ async function handleCommunityLinks() {
   } catch (e) { console.warn('Group join link error:', e); }
 }
 
+window.addEventListener('hashchange', handleCommunityLinks);
 ACT.famShare = () => { S.tab = 'family'; render(); };

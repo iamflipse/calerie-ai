@@ -630,33 +630,64 @@
       });
     }
 
-    // Community (Multi-Group E2E Encrypted Sync, Leaderboards, Shared Meals)
+    // Community (Multi-Group E2E Encrypted Sync, Chat, Sponsor Tracking, Leaderboards, Shared Meals)
     if (p === '/api/community') {
       const day = u.searchParams.get('date') || localToday();
       const comm = state.community || { groups: [], active_group_id: null, identity: null };
       const groups = comm.groups || [];
       const active = groups.find(x => x.id === comm.active_group_id) || groups[0] || null;
       if (active && comm.active_group_id !== active.id) comm.active_group_id = active.id;
+      const myPub = (comm.identity && comm.identity.pubkey) || 'me';
       const myTotals = dayTotals(state, day);
       const mySteps = daySteps(state, day).steps || 0;
       const mySun = (state.daylight[day] && state.daylight[day].minutes) || 0;
       const myStreak = computeStreak(state, day).current || 0;
       const meRow = {
-        id: 'me', me: true, name: state.profile.name || 'Me', color: state.profile.color || '#FF6B2C',
+        id: myPub, me: true, name: state.profile.name || 'Me', color: state.profile.color || '#FF6B2C',
         day, steps: mySteps, daylight_min: mySun, protein: Math.round(myTotals.protein),
-        kcal: Math.round(myTotals.kcal), streak: myStreak, cheers: 0
+        kcal: Math.round(myTotals.kcal), streak: myStreak, cheers: 0,
+        invited_by: (active && active.invited_by) || '',
+        invited_by_name: (active && active.invited_by_name) || ''
       };
       const members = (active && active.members) || [];
       const all = [meRow, ...members];
+      // Compute Sponsor / Invite direct + total downline tree counts (cycle-safe BFS)
+      const childrenBySponsor = new Map();
+      const nameById = new Map();
+      for (const m of all) nameById.set(m.id, m.name);
+      for (const m of all) {
+        if (m.invited_by && m.invited_by !== m.id) {
+          if (!childrenBySponsor.has(m.invited_by)) childrenBySponsor.set(m.invited_by, []);
+          childrenBySponsor.get(m.invited_by).push(m.id);
+          if (!m.invited_by_name && nameById.has(m.invited_by)) m.invited_by_name = nameById.get(m.invited_by);
+        }
+      }
+      for (const m of all) {
+        const direct = childrenBySponsor.get(m.id) || [];
+        const seen = new Set([m.id]);
+        const q = [...direct];
+        let total = 0;
+        while (q.length) {
+          const cur = q.shift();
+          if (seen.has(cur)) continue;
+          seen.add(cur);
+          total++;
+          for (const nxt of (childrenBySponsor.get(cur) || [])) if (!seen.has(nxt)) q.push(nxt);
+        }
+        m.direct_invites = direct.length;
+        m.tree_invites = total;
+      }
       const rank = field => [...all].sort((a, b) => (b[field] || 0) - (a[field] || 0))
-        .map(m => ({ id: m.id, name: m.name, color: m.color || '#FF6B2C', me: !!m.me, value: m[field] || 0 }));
+        .map(m => ({ id: m.id, name: m.name, color: m.color || '#FF6B2C', me: !!m.me, value: m[field] || 0, direct: m.direct_invites || 0, tree: m.tree_invites || 0 }));
       return jsonResp({
         day,
+        my_pubkey: myPub,
         groups: groups.map(x => ({ id: x.id, name: x.name, city: x.city || '', meetup: x.meetup || '', key: x.key || '', count: (x.members || []).length + 1 })),
         group: active,
         me: meRow,
         members,
-        boards: { steps: rank('steps'), sunlight: rank('daylight_min'), streak: rank('streak') },
+        messages: ((active && active.messages) || []).slice(-60),
+        boards: { steps: rank('steps'), sunlight: rank('daylight_min'), streak: rank('streak'), invites: rank('tree_invites') },
         shared_meals: ((active && active.shared_meals) || []).slice(-20).reverse(),
         today_meals: state.meals.filter(m => m.day === day)
       });
@@ -688,6 +719,10 @@
         existing.city = String(body.city != null ? body.city : existing.city || '').slice(0, 50);
         existing.meetup = String(body.meetup != null ? body.meetup : existing.meetup || '').slice(0, 80);
         if (key) existing.key = key;
+        if (!existing.invited_by && body.by) {
+          existing.invited_by = String(body.by).slice(0, 80);
+          existing.invited_by_name = String(body.by_name || '').slice(0, 40);
+        }
         state.community.active_group_id = existing.id;
       } else {
         existing = {
@@ -696,7 +731,10 @@
           city: String(body.city || '').slice(0, 50),
           meetup: String(body.meetup || '').slice(0, 80),
           key,
+          invited_by: body.by ? String(body.by).slice(0, 80) : '',
+          invited_by_name: body.by_name ? String(body.by_name).slice(0, 40) : '',
           members: [],
+          messages: [],
           shared_meals: [],
           last_sync: 0,
           created: localToday()
@@ -706,6 +744,28 @@
       }
       await G.CalerieDB.saveState();
       return jsonResp({ ok: true, group: existing });
+    }
+    if (p === '/api/community/chat' && method === 'POST') {
+      const active = (state.community?.groups || []).find(x => x.id === state.community.active_group_id);
+      if (!active) return jsonResp({ error: 'No active group' }, 400);
+      if (!Array.isArray(active.messages)) active.messages = [];
+      const text = String(body.text || '').trim().slice(0, 500);
+      if (!text) return jsonResp({ error: 'Empty message' }, 400);
+      const myPub = (state.community.identity && state.community.identity.pubkey) || 'me';
+      const msg = {
+        id: String(body.id || ('msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6))),
+        pubkey: myPub,
+        name: String(body.name || state.profile.name || 'Me').slice(0, 40),
+        color: body.color || state.profile.color || '#FF6B2C',
+        text,
+        ts: Number(body.ts) || Date.now()
+      };
+      if (!active.messages.some(x => x.id === msg.id)) {
+        active.messages.push(msg);
+        active.messages = active.messages.slice(-60);
+        await G.CalerieDB.saveState();
+      }
+      return jsonResp({ ok: true, message: msg });
     }
     if (p === '/api/community/cheer' && method === 'POST') {
       const active = (state.community?.groups || []).find(x => x.id === state.community.active_group_id);
