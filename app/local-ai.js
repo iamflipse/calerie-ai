@@ -423,13 +423,14 @@
         workerBlobURL: false,
         cacheMethod: 'none'
       });
+      await w.setParameters({ tessedit_pageseg_mode: '6' });
       _ocrWorker = w;
       return w;
     })();
     return _ocrLoading;
   }
 
-  async function preprocessLabelImage(dataUrl) {
+  async function buildLabelPasses(dataUrl) {
     try {
       const img = await new Promise((res, rej) => {
         const im = new Image();
@@ -437,31 +438,74 @@
         im.onerror = rej;
         im.src = dataUrl;
       });
-      const scale = Math.min(2, Math.max(1, 1400 / Math.max(img.width, img.height)));
+      const scale = Math.min(2, Math.max(1, 1800 / Math.max(img.width, img.height)));
+      const W = Math.round(img.width * scale);
+      const H = Math.round(img.height * scale);
       const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
+      c.width = W; c.height = H;
       const ctx = c.getContext('2d');
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      const id = ctx.getImageData(0, 0, c.width, c.height);
-      const d = id.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const boosted = Math.max(0, Math.min(255, (lum - 128) * 1.35 + 128));
-        d[i] = d[i + 1] = d[i + 2] = boosted;
+      ctx.drawImage(img, 0, 0, W, H);
+      const src = ctx.getImageData(0, 0, W, H);
+      const sd = src.data;
+      const gray = new Uint8Array(W * H);
+      for (let i = 0, j = 0; i < sd.length; i += 4, j++) {
+        gray[j] = (0.299 * sd[i] + 0.587 * sd[i + 1] + 0.114 * sd[i + 2]) | 0;
       }
-      ctx.putImageData(id, 0, 0);
-      return c.toDataURL('image/png');
+      // Integral image for fast O(1) local mean illumination estimation
+      const integ = new Float64Array((W + 1) * (H + 1));
+      for (let y = 0; y < H; y++) {
+        let rowSum = 0;
+        const rowOff = (y + 1) * (W + 1);
+        const prevOff = y * (W + 1);
+        const gOff = y * W;
+        for (let x = 0; x < W; x++) {
+          rowSum += gray[gOff + x];
+          integ[rowOff + x + 1] = integ[prevOff + x + 1] + rowSum;
+        }
+      }
+      const makePass = (mode) => {
+        const out = ctx.createImageData(W, H);
+        const od = out.data;
+        const rad = mode === 'bin' ? Math.max(12, Math.round(Math.min(W, H) * 0.025)) : Math.max(18, Math.round(Math.min(W, H) * 0.035));
+        for (let y = 0; y < H; y++) {
+          const y1 = Math.max(0, y - rad), y2 = Math.min(H - 1, y + rad);
+          const r1 = y1 * (W + 1), r2 = (y2 + 1) * (W + 1);
+          const gRow = y * W;
+          for (let x = 0; x < W; x++) {
+            const x1 = Math.max(0, x - rad), x2 = Math.min(W - 1, x + rad);
+            const area = (x2 - x1 + 1) * (y2 - y1 + 1);
+            const mean = (integ[r2 + x2 + 1] - integ[r1 + x2 + 1] - integ[r2 + x1] + integ[r1 + x1]) / area;
+            const gVal = gray[gRow + x];
+            let v;
+            if (mode === 'bin') {
+              v = gVal < mean * 0.88 ? 0 : 255;
+            } else {
+              const ratio = mean > 8 ? gVal / mean : 1;
+              v = Math.round(Math.max(0, Math.min(1, (ratio - 0.70) / 0.26)) * 255);
+            }
+            const o = (gRow + x) * 4;
+            od[o] = od[o + 1] = od[o + 2] = v;
+            od[o + 3] = 255;
+          }
+        }
+        ctx.putImageData(out, 0, 0);
+        return c.toDataURL('image/png');
+      };
+      return [makePass('bin'), makePass('flat')];
     } catch (e) {
-      return dataUrl;
+      return [dataUrl];
     }
   }
 
   async function ocrImageOffline(dataUrl) {
-    const clean = await preprocessLabelImage(dataUrl);
+    const passes = await buildLabelPasses(dataUrl);
     const w = await getOcrWorker();
-    const { data } = await w.recognize(clean);
-    return (data && data.text) || '';
+    const texts = [];
+    for (const img of passes) {
+      const { data } = await w.recognize(img);
+      if (data && data.text) texts.push(data.text);
+    }
+    return texts;
   }
 
   function numAfter(text, regex) {
@@ -473,7 +517,11 @@
 
   function convertMicro(val, unit, targetUnit, key) {
     if (val == null || isNaN(val)) return null;
-    const u = (unit || '').toLowerCase().replace(/\s+/g, '');
+    let u = (unit || '').toLowerCase().replace(/\s+/g, '');
+    // Common Tesseract OCR confusions for mcg
+    if (u === 'meg' || u === 'mog' || u === 'meq' || u === 'mcq' || u === 'ncg' || u === 'µg' || u === 'ug') u = 'mcg';
+    if (u === 'mq' || u === 'rng') u = 'mg';
+    if (u === '1u' || u === 'lu') u = 'iu';
     if (key === 'vit_d' && u === 'iu') return Math.round(val * 0.025 * 100) / 100;
     if (key === 'vit_a' && u === 'iu') return Math.round(val * 0.3 * 100) / 100;
     if (key === 'vit_e' && u === 'iu') return Math.round(val * 0.67 * 100) / 100;
@@ -484,7 +532,7 @@
     }
     if (targetUnit === 'mg') {
       if (u === 'g') return val * 1000;
-      if (u === 'mcg' || u === 'µg' || u === 'ug') return Math.round((val / 1000) * 1000) / 1000;
+      if (u === 'mcg') return Math.round((val / 1000) * 1000) / 1000;
       return val;
     }
     if (targetUnit === 'g') {
@@ -494,64 +542,109 @@
     return val;
   }
 
-  function extractMicrosFromOcr(text) {
+  function extractMicrosFromOcr(texts) {
+    const list = Array.isArray(texts) ? texts : [String(texts || '')];
+    const U_MCG = '(mcg|meg|mog|meq|mcq|µg|ug|mg|iu|1u)';
+    const U_MG = '(mg|mq|g|mcg|meg|mog|µg|ug|iu)';
+    const VIT = 'v[il1t]{1,2}t?am[il1]n';
     const specs = [
-      ['vit_a', 'mcg', /vitamin\s*a\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg|iu)\b/i],
-      ['vit_c', 'mg', /vitamin\s*c\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g|mcg|µg|ug)\b/i],
-      ['vit_d', 'mcg', /vitamin\s*d[23]?\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|iu|mg)\b/i],
-      ['vit_e', 'mg', /vitamin\s*e\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|iu|mcg|µg)\b/i],
-      ['vit_k', 'mcg', /vitamin\s*k[12]?\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg)\b/i],
-      ['b12', 'mcg', /(?:vitamin\s*)?b[\s-]*12\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg)\b/i],
-      ['folate', 'mcg', /(?:folate|folic\s*acid)\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mcg|µg|ug|mg)\b/i],
-      ['iron', 'mg', /\biron\b[^0-9\n]{0,25}(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg)\b/i],
-      ['calcium', 'mg', /\bcalcium\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
-      ['magnesium', 'mg', /\bmagnesium\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
-      ['potassium', 'mg', /\bpotassium\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
-      ['zinc', 'mg', /\bzinc\b[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg)\b/i],
-      ['omega3', 'g', /(?:omega[\s-]*3|epa\s*\+?\s*dha|fish\s*oil)\b[^0-9\n]{0,35}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
-      ['satfat', 'g', /saturated\s*fat\b[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(g|mg)\b/i],
-      ['chol', 'mg', /cholesterol\b[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i]
+      ['vit_a', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*a\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['vit_c', 'mg', new RegExp(`(?:${VIT}|tamin)\\s*c\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['vit_d', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*d[23]?\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['vit_e', 'mg', new RegExp(`(?:${VIT}|tamin)\\s*e\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['vit_k', 'mcg', new RegExp(`(?:${VIT}|tamin)\\s*k[12]?\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['b12', 'mcg', new RegExp(`(?:(?:${VIT}|tamin)\\s*)?b[\\s-]*12\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['folate', 'mcg', new RegExp(`(?:folat[ec]|folic\\s*acid)\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*${U_MCG}\\b`, 'i')],
+      ['iron', 'mg', new RegExp(`\\biron\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['calcium', 'mg', new RegExp(`\\bcal[ce][il1]?um\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
+      ['magnesium', 'mg', new RegExp(`\\bmagnes[il1]um\\s*[^0-9\\n]{0,25}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
+      ['potassium', 'mg', new RegExp(`\\bpotass[il1]um\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*(mg|mq|g)\\b`, 'i')],
+      ['zinc', 'mg', new RegExp(`\\bz[il1]nc\\s*[^0-9\\n]{0,20}(\\d+(?:[.,]\\d+)?)\\s*${U_MG}\\b`, 'i')],
+      ['omega3', 'g', /(?:omega[\s-]*3|epa\s*\+?\s*dha|fish\s*oil)\s*[^0-9\n]{0,30}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i],
+      ['satfat', 'g', /saturated\s*fat\s*[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(g|mg)\b/i],
+      ['chol', 'mg', /cholesterol\s*[^0-9\n]{0,18}(\d+(?:[.,]\d+)?)\s*(mg|g)\b/i]
     ];
     const micro = {};
-    let found = 0;
     for (const [k, targetUnit, rx] of specs) {
-      const m = text.match(rx);
-      if (m) {
-        const raw = parseFloat(m[1].replace(',', '.'));
-        const conv = convertMicro(raw, m[2], targetUnit, k);
-        if (conv != null) { micro[k] = conv; found++; }
+      const cands = [];
+      for (const text of list) {
+        const m = text.match(rx);
+        if (m) {
+          const raw = parseFloat(m[1].replace(',', '.'));
+          const conv = convertMicro(raw, m[2], targetUnit, k);
+          if (conv != null && conv > 0) cands.push(conv);
+        }
+      }
+      if (cands.length) {
+        // Prefer the value with more digits (e.g. 80 over dropped-digit 8)
+        cands.sort((a, b) => String(b).length - String(a).length);
+        micro[k] = cands[0];
       }
     }
-    return { micro, found };
+    return { micro, found: Object.keys(micro).length };
   }
 
   async function analyzeSupplementOfflineOcr(image) {
     const t0 = Date.now();
-    const text = await ocrImageOffline(image);
-    const { micro, found } = extractMicrosFromOcr(text);
-    const servM = text.match(/serving\s*size\s*[:\-]?\s*([^\n]{2,36})/i);
+    const texts = await ocrImageOffline(image);
+    const combined = texts.join('\n');
+    const { micro, found } = extractMicrosFromOcr(texts);
+    const servM = combined.match(/serving\s*size\s*[:\-]?\s*(\d+(?:\.\d+)?\s*(?:tablets?|capsules?|softgels?|gummies?|gummy|scoops?|drops?|packets?|lozenges?|chews?|ml|g))/i)
+      || combined.match(/serving\s*size\s*[:\-]?\s*([A-Za-z0-9\s()\/.-]{2,24})/i);
     const serving_label = servM ? servM[1].trim() : '1 serving';
-    // Also grab common non-tracked supplement actives (e.g. Creatine, Ashwagandha, CoQ10, Boron, Electrolytes)
-    const other = [];
-    const lines = text.split(/\r?\n/);
-    for (const ln of lines) {
-      const om = ln.match(/^([A-Za-z][A-Za-z0-9\s\-+()]{2,32}?)\s+(\d+(?:\.\d+)?)\s*(mg|mcg|µg|g|iu)\b/i);
-      if (om && !/^(vitamin|calcium|iron|magnesium|potassium|zinc|folate|folic|sodium|cholesterol|saturated|total|dietary|protein|calories|serving)/i.test(om[1].trim())) {
-        other.push({ name: om[1].trim(), amount: parseFloat(om[2]), unit: om[3] });
+
+    const KNOWN_OTHER = [
+      ['Thiamin', /\b(?:thiamin|vitamin\s*b1)\b/i],
+      ['Riboflavin', /\b(?:riboflavin|vitamin\s*b2)\b/i],
+      ['Niacin', /\b(?:niacin|vitamin\s*b3)\b/i],
+      ['Vitamin B6', /\b(?:vitamin\s*b[6s]|pyridoxine)\b/i],
+      ['Biotin', /\b[bc]iotin\b/i],
+      ['Pantothenic Acid', /\bpantothenic\s*acid\b/i],
+      ['Iodine', /\biodine\b/i],
+      ['Selenium', /\bselenium\b/i],
+      ['Copper', /\bcopper\b/i],
+      ['Manganese', /\bmanganese\b/i],
+      ['Chromium', /\bchromium\b/i],
+      ['Molybdenum', /\bmolybdenum\b/i],
+      ['Chloride', /\bch[il1]orid[eg]\b/i],
+      ['Boron', /\bboron\b/i],
+      ['Choline', /\bcholine\b/i],
+      ['CoQ10', /\b(?:coq10|coenzyme\s*q10)\b/i],
+      ['Creatine', /\bcreatine\b/i],
+      ['Ashwagandha', /\bashwagandha\b/i],
+      ['Turmeric Extract', /\bturmeric\b/i],
+      ['Beet Root Powder', /\bbeet\s*\(?root\)?/i]
+    ];
+    const otherMap = new Map();
+    const U_ANY = '(mcg|meg|mog|meq|µg|ug|mg|g|iu)';
+    for (const [label, nameRx] of KNOWN_OTHER) {
+      for (const text of texts) {
+        const lines = text.split(/\r?\n/);
+        for (const ln of lines) {
+          if (!nameRx.test(ln)) continue;
+          const m = ln.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${U_ANY}\\b`, 'i'));
+          if (m) {
+            let unit = m[2].toLowerCase();
+            if (unit === 'meg' || unit === 'mog' || unit === 'meq' || unit === 'µg' || unit === 'ug') unit = 'mcg';
+            if (!otherMap.has(label)) otherMap.set(label, { name: label, amount: parseFloat(m[1]), unit });
+          }
+        }
       }
     }
+    const other = Array.from(otherMap.values()).slice(0, 14);
     const notes = found || other.length
-      ? [`Read ${found} vitamin/mineral value${found === 1 ? '' : 's'}${other.length ? ` + ${other.length} other ingredient${other.length === 1 ? '' : 's'}` : ''} offline on your phone.`]
-      : ['Could not read clear numbers from that photo — try a sharper, well-lit close-up of the Supplement Facts panel, or enter the numbers below.'];
+      ? [`Read ${found} tracked vitamin/mineral value${found === 1 ? '' : 's'}${other.length ? ` + ${other.length} other ingredient${other.length === 1 ? '' : 's'}` : ''} offline on your phone.`]
+      : ['Could not read clear numbers from that photo — hold closer to the Supplement Facts panel in good light, or enter the numbers below.'];
     return {
-      name: '', brand: '', serving_label, micro, other: other.slice(0, 12),
+      name: '', brand: '', serving_label, micro, other,
       photo: image, model: 'Offline OCR (on-device)', ms: Date.now() - t0, notes
     };
   }
 
   async function analyzeLabelOfflineOcr(image) {
     const t0 = Date.now();
-    const text = await ocrImageOffline(image);
+    const texts = await ocrImageOffline(image);
+    const text = texts.join('\n');
     const kcal = numAfter(text, /calories\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)/i) || 0;
     const fat = numAfter(text, /total\s*fat\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i) || 0;
     const carbs = numAfter(text, /total\s*carb(?:ohydrate)?s?\b[^0-9\n]{0,16}(\d+(?:\.\d+)?)\s*g?/i) || 0;
@@ -564,7 +657,7 @@
     const gM = serving_label.match(/(\d+(?:\.\d+)?)\s*(?:g|ml)\b/i) || text.match(/\((\d+(?:\.\d+)?)\s*g\)/i);
     const grams = gM ? parseFloat(gM[1]) : 100;
     const spc = numAfter(text, /(\d+(?:\.\d+)?)\s*servings?\s*per\s*container/i) || numAfter(text, /servings?\s*per\s*container[^0-9\n]{0,12}(\d+(?:\.\d+)?)/i);
-    const { micro } = extractMicrosFromOcr(text);
+    const { micro } = extractMicrosFromOcr(texts);
     const foundAny = kcal > 0 || protein > 0 || carbs > 0 || fat > 0;
     return {
       name: '', brand: '', serving_label, grams, servings_per_container: spc,

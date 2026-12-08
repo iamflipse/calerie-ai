@@ -142,24 +142,114 @@ async function nuClick(e) {
 }
 
 /* ---------- supplements ---------- */
+async function analyzeSupplementImage(dataUrl, statusCb) {
+  const r = await aiCall('/api/analyze/supplement', { image: dataUrl }, n => { if (statusCb && n > 0) statusCb(waitText(n)); });
+  await closeSheet();
+  setTimeout(() => editSupplement({
+    name: [r.brand, r.name].filter(Boolean).join(' ') || '',
+    brand: r.brand,
+    serving_label: r.serving_label,
+    micro: r.micro,
+    other: r.other,
+    daily: true,
+    photo: r.photo,
+    _read: r
+  }), 40);
+}
+
+function openSupplementCamera() {
+  let stream = null, torch = false, busy = false;
+  const stop = () => {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  };
+  const el = openSheet(`
+    <video autoplay playsinline muted></video>
+    <div class="head">
+      <button class="iconbtn" data-act="close" aria-label="Close">${icon('x')}</button>
+      <h2>Scan Supplement Facts</h2>
+      <button class="iconbtn" id="sptorch" aria-label="Flash" style="visibility:hidden">${icon('bolt')}</button>
+    </div>
+    <div class="hint" id="spcamhint">Fill the box with the Supplement Facts table</div>
+    <div class="frame" id="spcamframe"><i></i><i></i><i></i><i></i></div>
+    <div class="ctl">
+      <div class="shoot">
+        <button class="side" id="spcampick" aria-label="Choose from library">${icon('image')}</button>
+        <button class="shutter" id="spcamshoot" aria-label="Take photo"><i></i></button>
+        <span class="side" style="visibility:hidden"></span>
+      </div>
+    </div>
+    <input type="file" id="spcamfile" accept="image/*" hidden>`,
+    { cls: 'cam', onClose: stop });
+
+  const v = $('video', el);
+  const runPhoto = async (dataUrl) => {
+    if (busy) return;
+    busy = true;
+    stop();
+    $('#spcamhint', el).textContent = 'Reading Supplement Facts offline…';
+    try {
+      await analyzeSupplementImage(dataUrl, msg => { $('#spcamhint', el).textContent = msg; });
+    } catch (err) {
+      busy = false;
+      toast(err.message || 'Could not read that photo');
+      await closeSheet();
+    }
+  };
+
+  $('#spcampick', el).onclick = () => $('#spcamfile', el).click();
+  $('#spcamfile', el).onchange = async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    runPhoto(await fileToDataUrl(f, 1800));
+  };
+  $('#spcamshoot', el).onclick = () => {
+    if (busy || !v.videoWidth) return;
+    const scale = Math.min(1, 1800 / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * scale);
+    c.height = Math.round(v.videoHeight * scale);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    runPhoto(c.toDataURL('image/jpeg', 0.92));
+  };
+  $('#sptorch', el).onclick = async () => {
+    const tr = stream && stream.getVideoTracks()[0];
+    if (!tr) return;
+    torch = !torch;
+    try { await tr.applyConstraints({ advanced: [{ torch }] }); } catch (e) {}
+  };
+
+  (async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera unavailable');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      if (!stack.some(s => s.el === el)) return stop();
+      v.srcObject = stream;
+      await v.play().catch(() => {});
+      const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities ? tr.getCapabilities() : {};
+      if (caps.torch) $('#sptorch', el).style.visibility = 'visible';
+    } catch (e) {
+      $('#spcamhint', el).textContent = 'Camera unavailable — tap the photo icon below to pick an image';
+    }
+  })();
+}
+
 function addSupplement() {
   const el = openSheet(`<h2>Add a supplement</h2>
     <button class="btn" id="spcam">${icon('camera')}Scan the Supplement Facts panel</button>
     <button class="btn ghost" id="sppick" style="margin-top:10px">${icon('image')}Choose a photo of it</button>
     <button class="btn ghost" id="sptype" style="margin-top:10px">${icon('pencil')}Type it in</button>
-    <input type="file" id="spf1" accept="image/*" capture="environment" hidden><input type="file" id="spf2" accept="image/*" hidden>
-    <p class="note" id="spnote" style="text-align:center">The local model reads the panel; you check the numbers before saving.</p>`, { panel: true });
-  $('#spcam', el).onclick = () => $('#spf1', el).click();
+    <input type="file" id="spf2" accept="image/*" hidden>
+    <p class="note" id="spnote" style="text-align:center">Reads the Supplement Facts panel 100% offline on your phone — you check the numbers before saving.</p>`, { panel: true });
+  $('#spcam', el).onclick = async () => { await closeSheet(); setTimeout(openSupplementCamera, 40); };
   $('#sppick', el).onclick = () => $('#spf2', el).click();
   $('#sptype', el).onclick = async () => { await closeSheet(); setTimeout(() => editSupplement({ name: '', brand: '', serving_label: '', micro: {}, other: [], daily: true }), 40); };
-  $('#spf1', el).onchange = $('#spf2', el).onchange = async e => {
+  $('#spf2', el).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     $$('button', el).forEach(x => x.disabled = true);
-    $('#spnote', el).innerHTML = '<b>Reading the panel…</b> usually 15–30 seconds.';
+    $('#spnote', el).innerHTML = '<b>Reading the panel offline…</b> takes ~4–8 seconds.';
     try {
-      const r = await aiCall('/api/analyze/supplement', { image: await fileToDataUrl(f, 1600) }, n => { if (n > 0) $('#spnote', el).innerHTML = `<b>${waitText(n)}</b>`; });
-      await closeSheet();
-      setTimeout(() => editSupplement({ name: [r.brand, r.name].filter(Boolean).join(' ') || '', brand: r.brand, serving_label: r.serving_label, micro: r.micro, other: r.other, daily: true, photo: r.photo, _read: r }), 40);
+      await analyzeSupplementImage(await fileToDataUrl(f, 1800), msg => { $('#spnote', el).innerHTML = `<b>${msg}</b>`; });
     } catch (err) {
       $$('button', el).forEach(x => x.disabled = false);
       $('#spnote', el).textContent = err.message;
