@@ -587,8 +587,28 @@
       modal.classList.remove('is-open');
     });
 
+    // Native Android step-counter bridge (Calerie.apk) — automatic hardware steps, zero manual entry
+    window.calerieReceiveNativeSteps = function(report) {
+      if (!report || !Array.isArray(report.days)) return;
+      for (const item of report.days) {
+        if (!item || !item.day) continue;
+        const existing = state.habits.find(x => x.date === item.day);
+        if (existing) {
+          existing.steps = Math.max(Number(existing.steps || 0), Number(item.steps || 0));
+        } else {
+          state.habits.unshift({ date: item.day, steps: Number(item.steps || 0), sleep: null, sun: null });
+        }
+      }
+      saveState();
+      render();
+      document.getElementById('syncNotice').textContent = 'Steps auto-synced from Android hardware sensor.';
+    };
+
     checkShortcutSync();
     render();
+    if (window.CalerieNative && window.CalerieNative.syncSteps) {
+      window.CalerieNative.syncSteps();
+    }
   </script>
 </body>
 </html>
