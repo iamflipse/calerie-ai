@@ -2,7 +2,7 @@
 'use strict';
 const MACROS = [['protein', 'Protein', 'var(--protein)'], ['carbs', 'Carbs', 'var(--carbs)'], ['fat', 'Fat', 'var(--fat)']];
 // fibre is a goal to reach; sugar and sodium are limits to stay under (see nutState in core.js)
-const EXTRAS = [['fiber', 'Fibre', 'var(--fiber)', 'g'], ['sugar', 'Sugar', 'var(--sugar)', 'g'], ['sodium', 'Sodium', 'var(--sodium)', 'mg']];
+const EXTRAS = [['fiber', 'Fiber', 'var(--fiber)', 'g'], ['sugar', 'Sugar', 'var(--sugar)', 'g'], ['sodium', 'Sodium', 'var(--sodium)', 'mg']];
 const CUP = 250;
 
 function renderHome(el) {

@@ -14,9 +14,15 @@ function renderSettings(el) {
   const mealsOn = rm.meals.filter(m => m.on);
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   el.innerHTML = `<header class="top"><h2 class="title">Settings</h2></header>
-    <div class="card" style="display:flex;align-items:center;gap:14px;padding:14px 16px">${avatar(p, 'lg')}
-      <div style="flex:1;min-width:0"><b style="font-size:18px">${esc(p.name)}</b><div class="muted small" style="font-weight:600">Signed in on this ${isApp ? 'phone' : 'device'}${p.has_pin ? ' · PIN on' : ''}</div></div>
-      <button class="btn sm soft" data-act="switchWho">Switch person</button></div>
+    <div class="comm-hero" style="display:flex;align-items:center;gap:14px;padding:18px">
+      ${avatar(p, 'lg')}
+      <div style="flex:1;min-width:0">
+        <div class="eyebrow">100% On-Device · Private</div>
+        <h3 style="margin-top:2px;font-size:21px">${esc(p.name)}</h3>
+        <div class="sub" style="margin-top:2px">${isApp ? 'Standalone Android App' : 'Offline Web App'}</div>
+      </div>
+      <button class="btn sm soft" data-act="editWho" style="min-height:36px;padding:0 14px;font-size:13px">Edit</button>
+    </div>
     <div class="card list" style="margin-top:10px">
       ${row('Name & color', esc(p.name), 'editWho')}
       ${row('Community & Local Group', 'Open Group tab', 'famShare')}

@@ -26,8 +26,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{
-  margin:0;background:var(--bg);color:var(--ink);overscroll-behavior-y:none;
-  font:15.5px/1.45 ui-rounded,"SF Pro Rounded","Google Sans","Segoe UI",Roboto,system-ui,sans-serif;
+  margin:0;background:radial-gradient(120% 420px at 50% -80px,rgba(255,168,102,.14),transparent 70%),var(--bg);color:var(--ink);overscroll-behavior-y:none;
+  font:15.5px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
 }
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding-top:env(safe-area-inset-top)}
@@ -53,7 +53,13 @@ body.embed .sub,body.embed #model,body.embed #theme{display:none}
 body.embed .bar{padding:10px 16px 4px}
 .grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 body.embed .g2,body.embed .g3{grid-template-columns:1fr}
-.card{background:var(--card);border:0;border-radius:var(--r);padding:20px;box-shadow:var(--shadow);min-width:0}
+.card{background:var(--card);border:1px solid rgba(17,19,22,.07);border-radius:24px;padding:20px;box-shadow:0 1px 2px rgba(17,19,22,.04),0 10px 28px rgba(17,19,22,.055);min-width:0}
+.card.hero-dark{background:radial-gradient(125% 180% at 100% 0%,rgba(255,107,44,.28),transparent 56%),linear-gradient(155deg,#1A1D22,#0F1115);color:#FFFFFF;border:1px solid rgba(255,255,255,.08);box-shadow:0 16px 38px rgba(17,19,22,.18)}
+.card.hero-dark h2{color:rgba(255,255,255,.6)}
+.card.hero-dark .mute{color:rgba(255,255,255,.68)}
+.card.hero-dark .big{color:#FFFFFF}
+.card.hero-dark button.pri{background:#FFFFFF;color:#111316}
+.card.hero-dark button:not(.pri){background:rgba(255,255,255,.12);color:#FFFFFF;border-color:rgba(255,255,255,.14)}
 h2{font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin:0 0 12px;font-weight:800}
 h3{margin:18px 0 8px;font-size:17px;font-weight:800;letter-spacing:-.01em}
 .big{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.03em}
@@ -145,13 +151,13 @@ function profileForm(){const p=(META.profiles.find(x=>x.name==WHO))||{};const f=
 function editProfile(){profileForm();const p=S.profile,f=$('#modal form');f.name.value=p.name;f.name.readOnly=true;f.dob.value=p.dob||'';f.sex.value=p.sex||'';f.maintenance_kcal.value=p.maintenance_kcal||''}
 function noData(what){return E('div',{class:'card empty',html:`<b>No ${what} yet</b>Add files on the Data tab.`},E('br'),E('button',{class:'pri',onclick:()=>{TAB='data';setTabs();draw()}},'Go to Data'))}
 function overview(){const g=E('div',{class:'grid'}),c=S.clock,cov=S.coverage;if(!cov.draws&&!cov.daily_metrics)return noData('data');
- for(const x of S.checks)g.append(E('div',{class:'banner'},x));const top=E('div',{class:'grid g2'});g.append(top);
- const a=E('div',{class:'card'},E('h2',{},'Biological age (PhenoAge)'));top.append(a);
+ for(const x of S.checks.filter(m=>!/date of birth/i.test(m)))g.append(E('div',{class:'banner'},x));const top=E('div',{class:'grid g2'});g.append(top);
+ const a=E('div',{class:'card hero-dark'},E('h2',{},'Biological age (PhenoAge)'));top.append(a);
  if(c.points.length){const p=c.points.at(-1),y=p.delta<0;a.append(E('div',{class:'row',style:'align-items:flex-end'},E('div',{class:'big'},n(p.phenoage)),E('div',{},E('div',{class:y?'good':'bad',style:'font-weight:700;font-size:18px'},n(Math.abs(p.delta))+' years '+(y?'younger':'older')),E('div',{class:'mute small'},'than your calendar age of '+n(p.age)+' · draw of '+p.day))),
-   E('div',{html:chart([{pts:c.points.map(q=>[q.day,q.age]),color:'var(--mute)',dash:1,width:1.5},{pts:c.points.map(q=>[q.day,q.phenoage]),dots:1}],{unit:'years'})}),
-   E('div',{class:'mute small'},'Solid: biological age at each draw. Dashed: calendar age. A population estimate from nine routine markers; the trend over several draws means more than one number.'));
-  if(c.sensitivity)a.append(E('h3',{},'What the estimate is most sensitive to'),E('div',{class:'small',html:c.sensitivity.filter(x=>x.years<-.2).slice(0,4).map(x=>`${esc(META.markers[x.marker].label)} <span class="mute">(${x.change})</span>: ${n(x.years)} years`).join('<br>')+'<div class="mute" style="margin-top:6px">Arithmetic on the formula, not a prediction of what changing a marker would do to health.</div>'}))}
- else a.append(E('div',{class:'mute'},c.missing.length?'Not computed yet. Missing: '+c.missing.map(m=>META.markers[m]?.label||m).join(', ')+'.':'Needs a blood draw with CBC with differential, a metabolic panel and hs-CRP.'));
+   E('div',{html:chart([{pts:c.points.map(q=>[q.day,q.age]),color:'rgba(255,255,255,.4)',dash:1,width:1.5},{pts:c.points.map(q=>[q.day,q.phenoage]),dots:1}],{unit:'years'})}),
+   E('div',{class:'mute small'},'Solid: biological age at each draw. Dashed: calendar age.'));
+  if(c.sensitivity)a.append(E('h3',{style:'color:#fff'},'Most sensitive markers'),E('div',{class:'small',html:c.sensitivity.filter(x=>x.years<-.2).slice(0,4).map(x=>`${esc(META.markers[x.marker].label)} <span class="mute">(${x.change})</span>: ${n(x.years)} years`).join('<br>')}))}
+ else a.append(E('div',{class:'mute',style:'margin-bottom:14px'},c.missing.length?'Upload a Quest or Labcorp PDF and set your date of birth to compute biological age.':'Needs a blood draw with CBC, metabolic panel, and hs-CRP.'),E('div',{class:'row'},E('button',{class:'pri',onclick:()=>{TAB='data';setTabs();draw()}},'Upload Blood Work'),E('button',{onclick:editProfile},'Set Date of Birth')));
  const b=E('div',{class:'card'},E('h2',{},'Worth your attention'));top.append(b);const att=[];
  for(const x of S.blood){if(x.flag!='in range')att.push(`<b>${esc(x.label)}</b> ${n(x.latest,2)} ${esc(x.unit)} ${flagPill(x.flag)}`);if(['worsening','moving away from mid-range'].includes(x.word))att.push(`<b>${esc(x.label)}</b> ${wordPill(x.word)} <span class="mute">${n(x.trend.first,2)} → ${n(x.trend.last,2)} over ${x.n} draws</span>`)}
  for(const x of S.body)if(x.word=='worsening')att.push(`<b>${esc(x.label)}</b> ${wordPill(x.word)} <span class="mute">${n(x.prior_mean,x.decimals)} → ${n(x.recent_mean,x.decimals)} ${esc(x.unit)}</span>`);
