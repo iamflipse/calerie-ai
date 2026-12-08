@@ -1,0 +1,1493 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calerie.ai — Open Source Personal Longevity Super Intelligence</title>
+  <meta name="description" content="Open-source Personal Longevity Superintelligence (PLSI). Code computes every verdict; the local model only words them. Private to your own machine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300;400;500&family=Funnel+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* hallmark: refract: water/pool */
+    :root {
+      --color-paper: oklch(98.2% 0.006 95);
+      --color-paper-2: oklch(96.4% 0.006 95);
+      --color-paper-3: oklch(93.6% 0.008 95);
+      --color-ink: oklch(23% 0.035 245);
+      --color-ink-2: oklch(36% 0.035 245);
+      --color-muted: oklch(50% 0.025 240);
+      --color-rule: oklch(89.5% 0.008 230);
+      --color-rule-2: oklch(93.5% 0.006 230);
+      --color-accent: oklch(50% 0.12 234);
+      --color-accent-hi: oklch(44% 0.12 236);
+      --color-accent-ink: oklch(99% 0.003 95);
+      --color-accent-soft: oklch(94% 0.025 220);
+      --color-focus: oklch(56% 0.14 234);
+      --color-shade: oklch(86% 0.05 212);
+      --color-shade-2: oklch(74% 0.07 220);
+      --color-light: oklch(99.7% 0.004 95);
+      --spec-1: oklch(78% 0.15 32);
+      --spec-2: oklch(90% 0.15 105);
+      --spec-3: oklch(82% 0.13 175);
+      --spec-4: oklch(66% 0.15 270);
+      --edge-light: inset 0 1px 0 oklch(100% 0 0 / 0.9), inset 0 0 0 1px oklch(100% 0 0 / 0.55);
+      --shadow-card: 18px 28px 48px -26px oklch(52% 0.09 220 / 0.38), 2px 3px 6px -2px oklch(40% 0.05 230 / 0.12);
+      --shadow-cast: 28px 40px 70px -30px oklch(60% 0.11 212 / 0.45);
+      --font-display: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
+      --font-body: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+      --font-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-card: 22px;
+      --radius-inner: 12px;
+      --radius-pill: 999px;
+      --rule-hair: 1px;
+      --tracking-display: -0.032em;
+      --display-weight: 400;
+      --space-xl: 48px;
+      --space-2xl: 88px;
+      --dur-short: 180ms;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      background: var(--color-paper);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: 17px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--color-paper);
+      color: var(--color-ink-2);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3 {
+      margin: 0;
+      color: var(--color-ink);
+      font-family: var(--font-display);
+      font-weight: var(--display-weight);
+      letter-spacing: var(--tracking-display);
+      line-height: 1.02;
+    }
+
+    p { margin: 0; }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+    .num { font-variant-numeric: tabular-nums; }
+
+    .wrap {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 40px;
+    }
+
+    /* Floating top nav pill */
+    .nav-shell {
+      position: fixed;
+      top: 18px;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+      padding: 0 24px;
+    }
+
+    .nav {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      min-height: 56px;
+      padding: 6px 8px 6px 20px;
+      border-radius: var(--radius-pill);
+      background: color-mix(in oklab, var(--color-light) 86%, transparent);
+      box-shadow: var(--edge-light), var(--shadow-card);
+      width: 100%;
+      max-width: 840px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      color: var(--color-ink);
+    }
+
+    .brand-mark {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3.5px solid var(--color-accent);
+      background: var(--color-light);
+      display: inline-block;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--color-ink-2);
+    }
+
+    .nav-links a {
+      transition: color var(--dur-short) var(--ease-out);
+    }
+
+    .nav-links a:hover { color: var(--color-accent); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 24px;
+      border: 0;
+      border-radius: var(--radius-pill);
+      background: var(--color-accent);
+      color: var(--color-accent-ink);
+      font: 500 15px/1 var(--font-body);
+      box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.35), var(--shadow-card);
+      transition: background var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+    }
+
+    .btn:hover {
+      background: var(--color-accent-hi);
+      transform: translateY(-1px);
+    }
+
+    .btn--sm {
+      min-height: 42px;
+      padding: 0 20px;
+      font-size: 14px;
+    }
+
+    .btn--clear {
+      background: color-mix(in oklab, var(--color-light) 84%, transparent);
+      color: var(--color-ink);
+      border: var(--rule-hair) solid var(--color-rule);
+      box-shadow: var(--edge-light), var(--shadow-card);
+    }
+
+    .btn--clear:hover {
+      background: var(--color-light);
+      color: var(--color-accent);
+    }
+
+    /* Stage Hero */
+    .hero {
+      position: relative;
+      min-height: 700px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      align-items: center;
+      overflow: hidden;
+      background: var(--color-paper);
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 2;
+      padding: 132px 48px 92px max(40px, calc((100vw - 1240px) / 2 + 40px));
+    }
+
+    .hero-copy h1 {
+      font-size: clamp(46px, 5.2vw, 72px);
+      max-width: 11.5ch;
+    }
+
+    .hero-lead {
+      margin-top: 24px;
+      max-width: 39ch;
+      font-size: 19px;
+      line-height: 1.55;
+      color: var(--color-muted);
+    }
+
+    .hero-actions {
+      margin-top: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .hero-note {
+      margin-top: 24px;
+      font-size: 14px;
+      color: var(--color-muted);
+      max-width: 44ch;
+    }
+
+    .hero-stage {
+      position: relative;
+      height: 100%;
+      min-height: 700px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 116px 48px 64px 48px;
+      border-bottom-left-radius: 28px;
+      overflow: hidden;
+    }
+
+    .light-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .clear-panel {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 478px;
+      padding: 28px;
+      border-radius: var(--radius-card);
+      background: color-mix(in oklab, var(--color-light) 85%, transparent);
+      box-shadow: var(--edge-light), var(--shadow-cast);
+      transition: transform var(--dur-short) var(--ease-out);
+    }
+
+    .clear-panel:hover { transform: translateY(-2px); }
+
+    .panel-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      letter-spacing: -0.025em;
+      color: var(--color-ink);
+      line-height: 1.05;
+    }
+
+    .panel-sub {
+      margin-top: 4px;
+      font-size: 14px;
+      color: var(--color-muted);
+    }
+
+    .mini-stats {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-stat {
+      padding: 8px 12px;
+      border-radius: var(--radius-inner);
+      background: var(--color-accent-soft);
+      text-align: right;
+    }
+
+    .mini-stat-label {
+      display: block;
+      font-size: 12px;
+      color: var(--color-muted);
+      line-height: 1.2;
+    }
+
+    .mini-stat-val {
+      display: block;
+      margin-top: 2px;
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--color-ink);
+    }
+
+    .lane-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .lane-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-inner);
+      border: var(--rule-hair) solid transparent;
+      background: transparent;
+      text-align: left;
+      transition: background var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    }
+
+    .lane-row:hover {
+      background: color-mix(in oklab, var(--color-light) 78%, transparent);
+    }
+
+    .lane-row.is-active {
+      background: var(--color-light);
+      border-color: var(--color-accent);
+      box-shadow: 0 6px 18px -12px oklch(50% 0.12 234 / 0.45);
+    }
+
+    .lane-fig {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--color-ink);
+      letter-spacing: -0.02em;
+    }
+
+    .lane-name {
+      display: block;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--color-ink);
+      line-height: 1.25;
+    }
+
+    .lane-desc {
+      display: block;
+      font-size: 13px;
+      color: var(--color-muted);
+      line-height: 1.3;
+    }
+
+    .lane-status {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--color-muted);
+      white-space: nowrap;
+    }
+
+    .lane-row.is-active .lane-status { color: var(--color-accent); }
+
+    .people-note {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-inner);
+      background: var(--color-paper-2);
+      font-size: 13px;
+      color: var(--color-muted);
+      line-height: 1.45;
+    }
+
+    .people-note strong {
+      color: var(--color-ink);
+      font-weight: 500;
+    }
+
+    .panel-foot {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: var(--rule-hair) solid var(--color-rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .panel-foot-main {
+      font-family: var(--font-display);
+      font-size: 21px;
+      color: var(--color-ink);
+      line-height: 1.1;
+    }
+
+    .panel-foot-sub {
+      font-size: 13px;
+      color: var(--color-muted);
+    }
+
+    /* Bands */
+    .band {
+      padding: var(--space-2xl) 0;
+      background: var(--color-paper);
+    }
+
+    .band--soft {
+      background: var(--color-paper-2);
+      border-top: var(--rule-hair) solid var(--color-rule-2);
+      border-bottom: var(--rule-hair) solid var(--color-rule-2);
+    }
+
+    .band-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 44px;
+      flex-wrap: wrap;
+    }
+
+    .band-head h2 {
+      font-size: clamp(34px, 3.8vw, 48px);
+    }
+
+    .band-sub {
+      margin-top: 10px;
+      font-size: 18px;
+      color: var(--color-muted);
+      max-width: 50ch;
+    }
+
+    /* Product screenshot on the table */
+    .screen-frame {
+      border-radius: var(--radius-card);
+      background: var(--color-light);
+      padding: 14px;
+      border: var(--rule-hair) solid var(--color-rule);
+      box-shadow: var(--shadow-cast);
+    }
+
+    .screen-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 10px 12px;
+      font-size: 13px;
+      color: var(--color-muted);
+    }
+
+    .screen-viewport {
+      max-height: 640px;
+      overflow-y: auto;
+      border-radius: 14px;
+      border: var(--rule-hair) solid var(--color-rule-2);
+      background: var(--color-light);
+    }
+
+    .screen-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Segmented toggle + Signal bars */
+    .seg {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      background: var(--color-paper-2);
+      border: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--color-muted);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 9px 18px;
+      border-radius: var(--radius-pill);
+      transition: all var(--dur-short) var(--ease-out);
+    }
+
+    .seg button.is-on {
+      background: var(--color-light);
+      color: var(--color-ink);
+      border: var(--rule-hair) solid var(--color-accent);
+      box-shadow: 0 4px 12px -8px oklch(50% 0.12 234 / 0.4);
+    }
+
+    .bars-wrap { padding: 16px 0 8px; }
+
+    .bars-grid {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(0, 1fr));
+      gap: 14px;
+      align-items: end;
+      height: 245px;
+      padding-bottom: 14px;
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+    }
+
+    .bar-pill {
+      margin-bottom: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: var(--color-light);
+      border: var(--rule-hair) solid var(--color-rule);
+      box-shadow: var(--shadow-card);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-ink);
+      white-space: nowrap;
+    }
+
+    .bar-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--color-accent);
+    }
+
+    .bar-fill {
+      width: 100%;
+      border-radius: 10px 10px 4px 4px;
+      background: linear-gradient(180deg, oklch(83% 0.065 212) 0%, oklch(90% 0.045 206) 52%, oklch(84% 0.055 216) 100%);
+      box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.75);
+      transition: height 420ms var(--ease-out);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .bar-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 90% 24% at 35% 28%, oklch(100% 0 0 / 0.55), transparent 65%),
+        radial-gradient(ellipse 80% 20% at 70% 66%, oklch(100% 0 0 / 0.42), transparent 65%);
+      pointer-events: none;
+    }
+
+    .bar-col.is-now .bar-fill {
+      background: linear-gradient(180deg, oklch(68% 0.11 228) 0%, oklch(79% 0.08 214) 100%);
+    }
+
+    .bars-labels {
+      display: grid;
+      grid-template-columns: repeat(15, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 10px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--color-muted);
+    }
+
+    .bars-caption {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 14px;
+      color: var(--color-muted);
+      flex-wrap: wrap;
+    }
+
+    /* Cloud vs Local pipeline strip */
+    .compare-box {
+      padding: 28px 32px;
+      border-radius: var(--radius-card);
+      background: var(--color-light);
+      border: var(--rule-hair) solid var(--color-rule);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 44px;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: 180px minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+      padding: 16px 0;
+    }
+
+    .compare-row + .compare-row {
+      border-top: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .compare-label {
+      font-family: var(--font-display);
+      font-size: 21px;
+      color: var(--color-muted);
+    }
+
+    .compare-row--local .compare-label { color: var(--color-ink); }
+
+    .steps-muted {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .step-chip {
+      padding: 11px 12px;
+      border-radius: var(--radius-inner);
+      border: var(--rule-hair) solid var(--color-rule);
+      background: var(--color-paper);
+      font-size: 13.5px;
+      color: var(--color-muted);
+      text-align: center;
+    }
+
+    .steps-local {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr) 150px;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .step-chip--accent {
+      border-color: var(--color-accent);
+      background: var(--color-accent-soft);
+      color: var(--color-ink);
+      font-weight: 500;
+    }
+
+    .accent-bridge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--color-accent);
+      white-space: nowrap;
+    }
+
+    .accent-bridge::before,
+    .accent-bridge::after {
+      content: "";
+      flex: 1;
+      height: 1.5px;
+      background: var(--color-accent);
+    }
+
+    /* Ruled specification ledger */
+    .ledger { border-top: var(--rule-hair) solid var(--color-rule); }
+
+    .ledger-row {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr) 260px;
+      gap: 32px;
+      padding: 22px 0;
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+      align-items: baseline;
+    }
+
+    .ledger-k {
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: var(--color-ink);
+      letter-spacing: -0.02em;
+    }
+
+    .ledger-v {
+      font-size: 16px;
+      color: var(--color-ink-2);
+      line-height: 1.55;
+    }
+
+    .ledger-meta {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-muted);
+      text-align: right;
+    }
+
+    /* Community of Practice band */
+    .community-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 28px;
+      align-items: stretch;
+    }
+
+    .community-card {
+      padding: 34px;
+      border-radius: var(--radius-card);
+      background: var(--color-light);
+      border: var(--rule-hair) solid var(--color-rule);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+    }
+
+    .community-card--lead {
+      background: var(--color-accent-soft);
+      border-color: color-mix(in oklab, var(--color-accent) 32%, var(--color-rule));
+    }
+
+    .community-card h3 {
+      font-size: 30px;
+      line-height: 1.06;
+    }
+
+    .community-card p {
+      font-size: 16px;
+      color: var(--color-ink-2);
+      line-height: 1.58;
+    }
+
+    .pillar-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .pillar-list li {
+      padding: 12px 0;
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+      font-size: 15px;
+      color: var(--color-ink-2);
+    }
+
+    .pillar-list strong {
+      color: var(--color-ink);
+      font-weight: 500;
+    }
+
+    .leader-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .input-well {
+      flex: 1;
+      min-width: 210px;
+      min-height: 46px;
+      padding: 0 16px;
+      border-radius: var(--radius-inner);
+      border: var(--rule-hair) solid var(--color-rule);
+      background: var(--color-light);
+      color: var(--color-ink);
+      font: 400 15px/1 var(--font-body);
+      outline: none;
+    }
+
+    .input-well:focus {
+      border-color: var(--color-focus);
+      box-shadow: 0 0 0 3px oklch(56% 0.14 234 / 0.18);
+    }
+
+    /* Quick Start open-source install band */
+    .install-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .install-card {
+      padding: 28px;
+      border-radius: var(--radius-card);
+      background: var(--color-light);
+      border: var(--rule-hair) solid var(--color-rule);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .install-card h3 { font-size: 26px; }
+    .install-card p { font-size: 15.5px; color: var(--color-muted); }
+
+    .code-well {
+      position: relative;
+      padding: 18px 20px;
+      border-radius: var(--radius-inner);
+      background: var(--color-paper-2);
+      border: var(--rule-hair) solid var(--color-rule);
+      font-family: var(--font-code);
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: var(--color-ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .install-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .copy-msg {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--color-accent);
+    }
+
+    /* Figure in sun + Honest limits */
+    .sun-band {
+      position: relative;
+      overflow: hidden;
+      padding: 96px 0;
+      background: var(--color-paper);
+      border-top: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .sun-grid {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 56px;
+      align-items: center;
+    }
+
+    .big-figure {
+      font-family: var(--font-display);
+      font-weight: 300;
+      font-size: clamp(72px, 8.8vw, 124px);
+      letter-spacing: -0.04em;
+      line-height: 0.94;
+      color: var(--color-ink);
+    }
+
+    .big-unit {
+      margin-top: 16px;
+      font-size: 18px;
+      color: var(--color-muted);
+      max-width: 34ch;
+    }
+
+    .limits-panel {
+      padding: 32px;
+      border-radius: var(--radius-card);
+      background: color-mix(in oklab, var(--color-light) 88%, transparent);
+      box-shadow: var(--edge-light), var(--shadow-card);
+    }
+
+    .limits-panel h3 { font-size: 28px; margin-bottom: 16px; }
+
+    .limits-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .limits-list li {
+      padding: 13px 0;
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+      font-size: 15px;
+      color: var(--color-ink-2);
+    }
+
+    .limits-list strong { color: var(--color-ink); font-weight: 500; }
+
+    /* Footer */
+    footer {
+      padding: 52px 0 64px;
+      background: var(--color-paper-2);
+      border-top: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .foot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding-bottom: 32px;
+      border-bottom: var(--rule-hair) solid var(--color-rule);
+    }
+
+    .foot-top h2 { font-size: clamp(28px, 3vw, 38px); }
+
+    .foot-meta {
+      margin-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 14px;
+      color: var(--color-muted);
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: 1fr; }
+      .hero-copy { padding: 112px 24px 48px; }
+      .hero-stage { min-height: 540px; padding: 36px 24px; border-bottom-left-radius: 0; }
+      .wrap { padding: 0 24px; }
+      .compare-row, .steps-local, .ledger-row, .community-grid, .install-grid, .sun-grid {
+        grid-template-columns: 1fr;
+      }
+      .steps-muted { grid-template-columns: 1fr 1fr; }
+      .ledger-meta { text-align: left; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="nav-shell">
+    <nav class="nav" aria-label="Primary">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Calerie.ai</span>
+      </a>
+      <div class="nav-links">
+        <a href="#preview">The app</a>
+        <a href="#engine">Architecture</a>
+        <a href="#community">Community</a>
+        <a href="#install">Quick start</a>
+      </div>
+      <a class="btn btn--sm" href="https://github.com/iamflipse/plsi" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Stage Hero -->
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Open Source Personal Longevity Super Intelligence</h1>
+        <p class="hero-lead">
+          Calerie.ai (PLSI) calculates your biological age from routine blood work and tracks your daily steps, meals (macros and micronutrients), and sleep on your own device — giving you complete privacy and ownership over your health data.
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href="#install">Install free</a>
+          <a class="btn btn--clear" href="https://github.com/iamflipse/plsi" target="_blank" rel="noopener">View on GitHub</a>
+        </div>
+        <p class="hero-note">
+          Free and open source. Your labs, meals, steps, and wearables (Apple Health, Oura, Whoop, Garmin) never leave your device.
+        </p>
+      </div>
+
+      <div class="hero-stage">
+        <canvas class="light-canvas" id="heroWater" aria-hidden="true"></canvas>
+
+        <div class="clear-panel" aria-label="Today's PLSI daily order">
+          <div class="panel-top">
+            <div>
+              <div class="panel-title">Today</div>
+              <div class="panel-sub">Your daily habits · Stored privately</div>
+            </div>
+            <div class="mini-stats">
+              <div class="mini-stat">
+                <span class="mini-stat-label">Bio Age</span>
+                <span class="mini-stat-val num">46.5</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-stat-label">Cloud</span>
+                <span class="mini-stat-val">None</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lane-list" id="laneList">
+            <button type="button" class="lane-row is-active" data-summary="7,840 steps today" data-detail="30 of 30 days hitting your daily movement goal">
+              <span class="lane-fig num">7,840</span>
+              <span>
+                <span class="lane-name">Steps &amp; Movement</span>
+                <span class="lane-desc">Daily steps &amp; activity</span>
+              </span>
+              <span class="lane-status num">30 / 30d</span>
+            </button>
+
+            <button type="button" class="lane-row" data-summary="1,920 kcal · 148g protein" data-detail="Full calories, macros, and vitamins/minerals logged">
+              <span class="lane-fig num">1,920</span>
+              <span>
+                <span class="lane-name">Meals · Micros &amp; Macros</span>
+                <span class="lane-desc">Calories, protein &amp; nutrients</span>
+              </span>
+              <span class="lane-status">Logged</span>
+            </button>
+
+            <button type="button" class="lane-row" data-summary="26 min morning light" data-detail="Daily outdoor sunlight logged">
+              <span class="lane-fig num">26 m</span>
+              <span>
+                <span class="lane-name">Sunlight</span>
+                <span class="lane-desc">Time outdoors in daylight</span>
+              </span>
+              <span class="lane-status num">30 / 30d</span>
+            </button>
+
+            <button type="button" class="lane-row" data-summary="7 h 48 m sleep" data-detail="Tracking rest &amp; overnight recovery">
+              <span class="lane-fig num">7.8 h</span>
+              <span>
+                <span class="lane-name">Sleep</span>
+                <span class="lane-desc">Duration &amp; recovery</span>
+              </span>
+              <span class="lane-status">In range</span>
+            </button>
+          </div>
+
+          <div class="people-note">
+            <strong>People</strong> — not something a tracker can measure. The 80-year Harvard study found relationships mattered most for a long life.
+          </div>
+
+          <div class="panel-foot">
+            <div>
+              <div class="panel-foot-main num" id="laneFootMain">7,840 steps today</div>
+              <div class="panel-foot-sub" id="laneFootSub">30 of 30 days hitting your daily movement goal</div>
+            </div>
+            <a class="btn btn--sm" href="#preview">See the app</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 2: Real PLSI App Screenshot -->
+    <section class="band" id="preview">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <h2>What runs on your machine.</h2>
+            <p class="band-sub">
+              One local web interface at <code>127.0.0.1:8097</code> (or privately over Tailscale). Below is the built-in synthetic demo profile generated by <code>python3 -m plsi.cli demo</code>.
+            </p>
+          </div>
+          <a class="btn btn--clear btn--sm" href="#install">Run the demo locally</a>
+        </div>
+
+        <div class="screen-frame">
+          <div class="screen-chrome">
+            <span>PLSI Overview · Synthetic demo profile (scroll inside to explore)</span>
+            <span class="num">http://127.0.0.1:8097/</span>
+          </div>
+          <div class="screen-viewport">
+            <img src="assets/overview-demo.png" alt="PLSI overview screen showing synthetic demo data: PhenoAge 46.5, sensitivity table, Daily Order, patterns, and projection track record" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 3: Signal Bars -->
+    <section class="band band--soft" id="rhythm">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <h2>See what’s actually changing, not daily noise.</h2>
+            <p class="band-sub">
+              One bad night of sleep or one random blood test doesn’t tell the story. Calerie.ai tracks your habits and labs over weeks and months so you only act on real trends.
+            </p>
+          </div>
+
+          <div class="seg" role="tablist" aria-label="Signal view">
+            <button type="button" class="is-on" data-mode="daily">Daily habits</button>
+            <button type="button" class="is-on-alt" data-mode="experiment">Self-experiment</button>
+          </div>
+        </div>
+
+        <div class="bars-wrap">
+          <div class="bars-grid" id="barsGrid"></div>
+          <div class="bars-labels num" id="barsLabels"></div>
+          <div class="bars-caption">
+            <span id="barsLeft">Sample view · 15-day daily habit consistency (steps, meals, sunlight, sleep)</span>
+            <span id="barsRight" class="num">Last 30 days vs. prior 90 days</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 4: Cloud vs Local + Plain-English Feature Ledger -->
+    <section class="band" id="engine">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <h2>Your health data belongs to you.</h2>
+            <p class="band-sub">
+              Most health apps upload your blood work, meals, and daily habits to company servers you don’t control. Calerie.ai keeps everything private on your own device — your data, your rules, zero cloud lock-in.
+            </p>
+          </div>
+        </div>
+
+        <div class="compare-box">
+          <div class="compare-row">
+            <div class="compare-label">Cloud health apps</div>
+            <div class="steps-muted">
+              <div class="step-chip">Upload your blood labs</div>
+              <div class="step-chip">Stored on company servers</div>
+              <div class="step-chip">Locked in their cloud</div>
+              <div class="step-chip">You don’t own the data</div>
+            </div>
+          </div>
+          <div class="compare-row compare-row--local">
+            <div class="compare-label">Calerie.ai (yours)</div>
+            <div class="steps-local">
+              <div class="step-chip step-chip--accent">Stays on your device</div>
+              <div class="accent-bridge">100% private · Open source · No cloud</div>
+              <div class="step-chip step-chip--accent">Total sovereignty</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ledger">
+          <div class="ledger-row">
+            <div class="ledger-k">Steps &amp; meals</div>
+            <div class="ledger-v">Track your daily steps alongside full meal logging — calories, protein, carbs, fats, and micronutrients — so you can see how what you eat and how much you move affect your energy and labs.</div>
+            <div class="ledger-meta">Steps · Macros · Micros</div>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-k">All your data in one place</div>
+            <div class="ledger-v">Drop in Quest or Labcorp blood-work PDFs, Apple Health exports, or data from Oura, Whoop, Garmin, and Fitbit. Everything is saved in one private file on your own device.</div>
+            <div class="ledger-meta">100% private · No cloud</div>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-k">Biological age</div>
+            <div class="ledger-v">Calculates your biological age from nine standard blood markers and shows you clearly which markers are helping you and which ones are pulling you back.</div>
+            <div class="ledger-meta">9 routine blood markers</div>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-k">Test what works for you</div>
+            <div class="ledger-v">Trying a new supplement, meal plan, or sleep routine? Log when you start, and Calerie.ai compares your before-and-after numbers to tell you plainly if it helped, didn’t change anything, or made things worse.</div>
+            <div class="ledger-meta">Before &amp; after tracking</div>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-k">Keeps itself honest</div>
+            <div class="ledger-v">Before your next blood test, it estimates where your markers are headed — and when your new results come back, it shows you how accurate those estimates actually were.</div>
+            <div class="ledger-meta">Transparent track record</div>
+          </div>
+
+          <div class="ledger-row">
+            <div class="ledger-k">Balanced research notes</div>
+            <div class="ledger-v">When one of your numbers shifts, your local assistant pulls relevant peer-reviewed PubMed studies (and any research you’ve saved locally) and lays out both sides — what might be helping and what could be misleading you.</div>
+            <div class="ledger-meta">PubMed + local library</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 4.5: Community of Practice & Community Leaders -->
+    <section class="band band--soft" id="community">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <h2>A Community of Practice — not just software.</h2>
+            <p class="band-sub">
+              Trackers measure steps, meals, and blood markers, but the 80-year Harvard study showed relationships matter most. Longevity sticks when people practice it together.
+            </p>
+          </div>
+        </div>
+
+        <div class="community-grid">
+          <div class="community-card">
+            <div>
+              <h3>Why a Community of Practice</h3>
+              <p style="margin-top:14px;">
+                Calerie.ai pairs private self-tracking with real human accountability. Members share what actually works in plain language, compare real-world lessons without exposing private lab records, and build lasting habits around movement, sunlight, sleep, and nutrition.
+              </p>
+            </div>
+            <ul class="pillar-list">
+              <li><strong>Shared rhythm, private data</strong> — your records stay on your device; your habits stay supported by real people.</li>
+              <li><strong>Evidence over hype</strong> — focus on daily steps, meal macros &amp; micronutrients, and honest before-and-after tracking.</li>
+              <li><strong>Built for real life</strong> — designed for local walking groups, wellness circles, families, and clinics.</li>
+            </ul>
+          </div>
+
+          <div class="community-card community-card--lead">
+            <div>
+              <h3>Become a Metabolic Health Entrepreneur</h3>
+              <p style="margin-top:14px;">
+                Lead and teach the longevity lifestyle in your own community. As a Community Leader, you run PLSI locally and complete practical training on daily habits, meal micro/macro tracking, and honest data — building an independent practice people can trust.
+              </p>
+            </div>
+            <ul class="pillar-list">
+              <li><strong>Local PLSI setup</strong> — run your own private instance (or get guided onboarding and setup).</li>
+              <li><strong>Leader training</strong> — practical curriculum covering daily habits, steps &amp; meal tracking, and blood-work literacy.</li>
+              <li><strong>Independent practice</strong> — host local groups, teach workshops, and help people own their metabolic health data.</li>
+            </ul>
+            <div>
+              <form class="leader-form" onsubmit="event.preventDefault(); document.getElementById('leaderMsg').textContent = 'Thank you — we have noted your interest in Community Leader training.';">
+                <input class="input-well" type="email" required placeholder="you@domain.com" aria-label="Email for Community Leader info" />
+                <button class="btn btn--sm" type="submit">Apply as a leader</button>
+              </form>
+              <p id="leaderMsg" style="margin-top:10px; font-size:13.5px; font-weight:500; color:var(--color-accent); min-height:18px;"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 5: Open-Source Quick Start -->
+    <section class="band" id="install">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <h2>Run it in three minutes.</h2>
+            <p class="band-sub">
+              Requires Python 3, <code>poppler-utils</code> (for <code>pdftotext</code>), and <a href="https://ollama.com" target="_blank" rel="noopener" style="text-decoration:underline; color:var(--color-ink);">Ollama</a> for local wording and nightly research.
+            </p>
+          </div>
+          <a class="btn btn--sm" href="https://github.com/iamflipse/plsi" target="_blank" rel="noopener">Browse source on GitHub</a>
+        </div>
+
+        <div class="install-grid">
+          <div class="install-card">
+            <div>
+              <h3>1. Clone &amp; start the server</h3>
+              <p style="margin-top:8px;">Pull the repository, install Python dependencies, load a local model, and open PLSI on localhost.</p>
+            </div>
+            <div class="code-well" id="cmdInstall">git clone https://github.com/iamflipse/plsi.git
+cd plsi
+pip install -r requirements.txt
+ollama pull qwen2.5:7b
+python3 -m plsi.server</div>
+            <div class="install-foot">
+              <button type="button" class="btn btn--clear btn--sm" data-copy="cmdInstall">Copy commands</button>
+              <span class="copy-msg" id="msg-cmdInstall"></span>
+            </div>
+          </div>
+
+          <div class="install-card">
+            <div>
+              <h3>2. Try the synthetic demo &amp; tests</h3>
+              <p style="margin-top:8px;">Generate a synthetic person to explore every tab immediately, or run the 18 automated math and importer tests.</p>
+            </div>
+            <div class="code-well" id="cmdDemo"># Load synthetic demo profile
+python3 -m plsi.cli demo
+
+# Verify all 18 deterministic math &amp; parser tests
+python3 tests/test_all.py</div>
+            <div class="install-foot">
+              <button type="button" class="btn btn--clear btn--sm" data-copy="cmdDemo">Copy commands</button>
+              <span class="copy-msg" id="msg-cmdDemo"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Band 6: 0 bytes in sun + Honest limits -->
+    <section class="sun-band" id="limits">
+      <canvas class="light-canvas" id="sunWater" aria-hidden="true"></canvas>
+      <div class="wrap">
+        <div class="sun-grid">
+          <div>
+            <div class="big-figure num">0 bytes</div>
+            <p class="big-unit">
+              Sent to a third-party cloud. Your blood work, your wearables, your research library, and the model stay on your own hardware.
+            </p>
+          </div>
+
+          <div class="limits-panel">
+            <h3>Honest limits</h3>
+            <ul class="limits-list">
+              <li><strong>Biological age is an estimate.</strong> One blood test can swing a year or two — always look at your trend across multiple tests.</li>
+              <li><strong>Personal tracking isn’t a clinical trial.</strong> A before-and-after shift is a useful clue for you, not scientific proof.</li>
+              <li><strong>Random swings still happen.</strong> Good math cuts down false alarms, though no tool can eliminate them completely.</li>
+              <li><strong>Not medical advice.</strong> Calerie.ai organizes your personal data; it does not diagnose disease or tell you to start or stop any treatment.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-top">
+        <h2>Own your longevity data, open source.</h2>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <a class="btn" href="https://github.com/iamflipse/plsi" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn btn--clear" href="#install">Quick start</a>
+        </div>
+      </div>
+      <div class="foot-meta">
+        <span>Calerie.ai · Personal Longevity Superintelligence (PLSI)</span>
+        <span>Open source · Private to your device · Total data sovereignty</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Interactive hero Daily Order rows
+    const lanes = document.querySelectorAll('#laneList .lane-row');
+    const footMain = document.getElementById('laneFootMain');
+    const footSub = document.getElementById('laneFootSub');
+
+    lanes.forEach(btn => {
+      btn.addEventListener('click', () => {
+        lanes.forEach(b => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        footMain.textContent = btn.dataset.summary;
+        footSub.textContent = btn.dataset.detail;
+      });
+    });
+
+    // Signal bars
+    const datasets = {
+      daily: {
+        vals: [58, 72, 64, 81, 46, 54, 77, 88, 69, 61, 84, 79, 91, 74, 83],
+        labels: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15'],
+        nowIdx: 12,
+        nowText: 'Today',
+        left: 'Sample view · 15-day daily habit consistency (steps, meals, sunlight, sleep)',
+        right: 'Last 30 days vs. prior 90 days'
+      },
+      experiment: {
+        vals: [42, 45, 41, 48, 44, 46, 52, 58, 63, 61, 70, 74, 78, 76, 82],
+        labels: ['−6','−5','−4','−3','−2','−1','D1','D2','D3','D4','D5','D6','D7','D8','D9'],
+        nowIdx: 6,
+        nowText: 'Day 1 · Started',
+        left: 'Sample self-experiment · Overnight recovery (HRV) before vs. after starting a new routine',
+        right: 'Result: Clear improvement'
+      }
+    };
+
+    const barsGrid = document.getElementById('barsGrid');
+    const barsLabels = document.getElementById('barsLabels');
+    const barsLeft = document.getElementById('barsLeft');
+    const barsRight = document.getElementById('barsRight');
+
+    function renderBars(mode) {
+      const d = datasets[mode];
+      barsGrid.innerHTML = '';
+      barsLabels.innerHTML = '';
+      d.vals.forEach((v, i) => {
+        const col = document.createElement('div');
+        col.className = 'bar-col' + (i === d.nowIdx ? ' is-now' : '');
+        if (i === d.nowIdx) {
+          const pill = document.createElement('div');
+          pill.className = 'bar-pill';
+          pill.innerHTML = '<span class="bar-dot"></span><span>' + d.nowText + '</span>';
+          col.appendChild(pill);
+        }
+        const fill = document.createElement('div');
+        fill.className = 'bar-fill';
+        fill.style.height = Math.round(v * 2.0) + 'px';
+        col.appendChild(fill);
+        barsGrid.appendChild(col);
+
+        const lbl = document.createElement('div');
+        lbl.textContent = d.labels[i];
+        barsLabels.appendChild(lbl);
+      });
+      barsLeft.textContent = d.left;
+      barsRight.textContent = d.right;
+    }
+
+    renderBars('daily');
+    document.querySelectorAll('.seg button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.seg button').forEach(b => b.classList.remove('is-on'));
+        btn.classList.add('is-on');
+        renderBars(btn.dataset.mode);
+      });
+    });
+
+    // Copy-to-clipboard for Quick Start
+    document.querySelectorAll('[data-copy]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.copy;
+        const text = document.getElementById(id).textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          const msg = document.getElementById('msg-' + id);
+          msg.textContent = 'Copied to clipboard';
+          setTimeout(() => { msg.textContent = ''; }, 2200);
+        } catch (e) {}
+      });
+    });
+
+    // Live generated water caustics canvas
+    function initWaterCanvas(canvasId, fadeFromLeft) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let visible = true;
+      let t = 0;
+
+      function resize() {
+        const r = canvas.parentElement.getBoundingClientRect();
+        canvas.width = Math.max(240, Math.round(r.width / 2));
+        canvas.height = Math.max(240, Math.round(r.height / 2));
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      const obs = new IntersectionObserver(entries => {
+        visible = entries[0].isIntersecting;
+      }, { threshold: 0.02 });
+      obs.observe(canvas);
+
+      function drawFrame(time) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const img = ctx.createImageData(w, h);
+        const data = img.data;
+
+        for (let y = 0; y < h; y++) {
+          const ny = y / h;
+          for (let x = 0; x < w; x++) {
+            const nx = x / w;
+            const v1 = Math.sin(nx * 13.0 + ny * 7.0 + time * 0.65);
+            const v2 = Math.sin(nx * 9.5 - ny * 12.5 + time * 0.52 + 1.4);
+            const v3 = Math.sin((nx * 6.5 + ny * 11.0) * 1.15 - time * 0.44 + 2.7);
+            const v4 = Math.cos(nx * 16.0 - ny * 5.0 - time * 0.38);
+            const sum = (v1 + v2 + v3 + 0.55 * v4) / 3.55;
+            const ridge = Math.pow(Math.max(0, 1.0 - Math.abs(sum) * 2.35), 2.6);
+
+            let r = 186 + ridge * 69;
+            let g = 224 + ridge * 31;
+            let b = 236 + ridge * 19;
+
+            if (ridge > 0.58) {
+              const s = (ridge - 0.58) * 1.8;
+              r = Math.min(255, r + s * 14);
+              g = Math.min(255, g + s * 10);
+              b = Math.min(255, b + s * 6);
+            }
+
+            if (fadeFromLeft) {
+              const mask = Math.min(1, Math.max(0, (nx - 0.36) / 0.36));
+              r = 250 * (1 - mask) + r * mask;
+              g = 249 * (1 - mask) + g * mask;
+              b = 244 * (1 - mask) + b * mask;
+            }
+
+            const idx = (y * w + x) * 4;
+            data[idx] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+            data[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      drawFrame(1.8);
+      if (reduced) return;
+
+      function tick() {
+        if (visible) {
+          t += 0.025;
+          drawFrame(1.8 + t);
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    initWaterCanvas('heroWater', false);
+    initWaterCanvas('sunWater', true);
+  </script>
+</body>
+</html>
