@@ -954,7 +954,7 @@
         <a href="#community">Community</a>
         <a href="#install">Quick start</a>
       </div>
-      <a class="btn btn--sm" href="https://github.com/iamflipse/calerie-plsi" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn--sm" href="https://github.com/iamflipse/calerie-suite" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
 
@@ -968,7 +968,7 @@
         </p>
         <div class="hero-actions">
           <a class="btn" href="#install">Install free</a>
-          <a class="btn btn--clear" href="https://github.com/iamflipse/calerie-plsi" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn btn--clear" href="https://github.com/iamflipse/calerie-suite" target="_blank" rel="noopener">View on GitHub</a>
         </div>
         <p class="hero-note">
           Free and open source. Your labs, meals, steps, and wearables (Apple Health, Oura, Whoop, Garmin) never leave your device.
@@ -1235,38 +1235,30 @@
               Requires Python 3, <code>poppler-utils</code> (for <code>pdftotext</code>), and <a href="https://ollama.com" target="_blank" rel="noopener" style="text-decoration:underline; color:var(--color-ink);">Ollama</a> for local wording and nightly research.
             </p>
           </div>
-          <a class="btn btn--sm" href="https://github.com/iamflipse/calerie-plsi" target="_blank" rel="noopener">Browse source on GitHub</a>
+          <a class="btn btn--sm" href="https://github.com/iamflipse/calerie-suite" target="_blank" rel="noopener">Browse source on GitHub</a>
         </div>
 
         <div class="install-grid">
           <div class="install-card">
             <div>
-              <h3>1. Clone &amp; start the server</h3>
-              <p style="margin-top:8px;">Pull the repository, install Python dependencies, load a local model, and open PLSI on localhost.</p>
+              <h3>Mac / Linux — 1-line install</h3>
+              <p style="margin-top:8px;">Installs PLSI + Forkcast together, auto-picks the right optional Ollama model for your device’s RAM, and opens your browser automatically.</p>
             </div>
-            <div class="code-well" id="cmdInstall">git clone https://github.com/iamflipse/calerie-plsi.git
-cd calerie-plsi
-python3 -m venv .venv &amp;&amp; source .venv/bin/activate
-pip install -e .
-plsi web</div>
+            <div class="code-well" id="cmdInstall">curl -fsSL https://raw.githubusercontent.com/iamflipse/calerie-suite/main/install.sh | bash</div>
             <div class="install-foot">
-              <button type="button" class="btn btn--clear btn--sm" data-copy="cmdInstall">Copy commands</button>
+              <button type="button" class="btn btn--clear btn--sm" data-copy="cmdInstall">Copy command</button>
               <span class="copy-msg" id="msg-cmdInstall"></span>
             </div>
           </div>
 
           <div class="install-card">
             <div>
-              <h3>2. Add local AI chat (optional)</h3>
-              <p style="margin-top:8px;">Install Ollama on your device and pull any open-weight model for 100% private chat — no xAI or cloud account needed.</p>
+              <h3>Windows (PowerShell) — 1-line install</h3>
+              <p style="margin-top:8px;">Same complete local setup (PLSI on :8097 + Forkcast on :8098), wired together with zero cloud accounts.</p>
             </div>
-            <div class="code-well" id="cmdDemo"># Pull a local model via Ollama
-ollama pull qwen2.5:7b
-
-# Open the local app in your browser
-# http://127.0.0.1:8099</div>
+            <div class="code-well" id="cmdDemo">irm https://raw.githubusercontent.com/iamflipse/calerie-suite/main/install.ps1 | iex</div>
             <div class="install-foot">
-              <button type="button" class="btn btn--clear btn--sm" data-copy="cmdDemo">Copy commands</button>
+              <button type="button" class="btn btn--clear btn--sm" data-copy="cmdDemo">Copy command</button>
               <span class="copy-msg" id="msg-cmdDemo"></span>
             </div>
           </div>
@@ -1305,7 +1297,7 @@ ollama pull qwen2.5:7b
       <div class="foot-top">
         <h2>Own your longevity data, open source.</h2>
         <div style="display:flex; gap:12px; flex-wrap:wrap;">
-          <a class="btn" href="https://github.com/iamflipse/calerie-plsi" target="_blank" rel="noopener">View on GitHub</a>
+          <a class="btn" href="https://github.com/iamflipse/calerie-suite" target="_blank" rel="noopener">View on GitHub</a>
           <a class="btn btn--clear" href="#install">Quick start</a>
         </div>
       </div>
