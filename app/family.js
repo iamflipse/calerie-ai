@@ -51,8 +51,39 @@ async function shareOrCopy(title, text, url) {
   return false;
 }
 
+const GROUP_COLORS = ['#FF6B2C', '#0E9F9E', '#7C5CD6', '#3B82F6', '#16803C', '#D45C9C'];
+
+function ensureDisplayName() {
+  return new Promise(resolve => {
+    const cur = (S.profile && S.profile.name || '').trim();
+    if (cur && cur.toLowerCase() !== 'me') return resolve(cur);
+    let pickColor = (S.profile && S.profile.color) || GROUP_COLORS[0];
+    const sh = openSheet(`<h2>What should your group call you?</h2>
+      <p class="note" style="margin:0 0 12px">Your first name or nickname shows up on Today’s Board and Leaderboards so everyone knows who’s who.</p>
+      <input class="inp" id="dninp" placeholder="e.g. Steve, Sarah, Jordan" maxlength="32" style="height:48px;font-size:16px">
+      <div style="display:flex;gap:10px;margin:14px 0 16px;justify-content:center">${GROUP_COLORS.map(c =>
+        `<button type="button" data-col="${c}" style="width:34px;height:34px;border-radius:50%;background:${c};border:3px solid ${c === pickColor ? '#111316' : 'transparent'}"></button>`
+      ).join('')}</div>
+      <button class="btn" id="dnsave">Continue</button>`, { panel: true });
+    setTimeout(() => $('#dninp', sh) && $('#dninp', sh).focus(), 200);
+    sh.onclick = e => {
+      const cb = e.target.closest('[data-col]');
+      if (!cb) return;
+      pickColor = cb.dataset.col;
+      $$('[data-col]', sh).forEach(x => { x.style.borderColor = x.dataset.col === pickColor ? '#111316' : 'transparent'; });
+    };
+    $('#dnsave', sh).onclick = async () => {
+      const name = $('#dninp', sh).value.trim();
+      if (!name) return toast('Enter a name first');
+      S.profile = await PUT('/api/profile', { name, color: pickColor });
+      await closeSheet();
+      resolve(name);
+    };
+  });
+}
+
 async function ensureIdentity(state) {
-  if (!state.community) state.community = { group: null, members: [], shared_meals: [], identity: null, last_sync: 0 };
+  if (!state.community) state.community = { groups: [], active_group_id: null, identity: null };
   if (!state.community.identity && window.CalerieSync) {
     state.community.identity = window.CalerieSync.generateDeviceIdentity();
     await window.CalerieDB.saveState();
@@ -63,7 +94,8 @@ async function ensureIdentity(state) {
 async function syncGroupLive(meRow, silent = true) {
   if (_syncBusy || !window.CalerieSync) return false;
   const state = await window.CalerieDB.loadState();
-  const g = state.community && state.community.group;
+  const groups = (state.community && state.community.groups) || [];
+  const g = groups.find(x => x.id === state.community.active_group_id) || groups[0];
   if (!g || !g.key) return false;
 
   _syncBusy = true;
@@ -131,9 +163,9 @@ async function syncGroupLive(meRow, silent = true) {
       if (byMember.has(target)) byMember.get(target).cheers++;
     }
 
-    state.community.members = Array.from(byMember.values());
-    state.community.shared_meals = Array.from(mealsById.values()).slice(-20);
-    state.community.last_sync = Date.now();
+    g.members = Array.from(byMember.values());
+    g.shared_meals = Array.from(mealsById.values()).slice(-20);
+    g.last_sync = Date.now();
     await window.CalerieDB.saveState();
     if (!silent) toast('Group synced');
     return true;
@@ -171,8 +203,9 @@ async function openGroupQrScanner() {
     try {
       const g = b64uDecode(m[1]);
       if (!g || !g.name || !g.key) throw new Error('Invalid group');
-      await POST('/api/community/group', g);
       await closeSheet();
+      await ensureDisplayName();
+      await POST('/api/community/group', g);
       S.tab = 'family';
       render();
       toast('Joined ' + g.name + ' — syncing…');
@@ -222,6 +255,7 @@ async function renderFamily(el, skipAutoSync = false) {
   const d = await GET('/api/community?date=' + day);
   if (S.tab !== 'family') return;
 
+  const groups = d.groups || [];
   const g = d.group;
   const me = d.me;
   const members = d.members || [];
@@ -244,10 +278,17 @@ async function renderFamily(el, skipAutoSync = false) {
     </div>`;
   };
 
+  const switcherHtml = groups.length ? `<div style="display:flex;gap:7px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:none">
+    ${groups.map(x => `<button data-selgrp="${esc(x.id)}" style="white-space:nowrap;height:36px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid var(--line);background:${g && x.id === g.id ? 'var(--btn)' : 'var(--card)'};color:${g && x.id === g.id ? 'var(--btn-ink)' : 'var(--ink)'}">${esc(x.name)}</button>`).join('')}
+    <button id="commAddMore" style="white-space:nowrap;height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:700;border:1px dashed var(--line);background:transparent;color:var(--muted)">+ New</button>
+    <button id="commScanMore" style="white-space:nowrap;height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:700;border:1px dashed var(--line);background:transparent;color:var(--muted)">Scan QR</button>
+  </div>` : '';
+
   el.innerHTML = `<header class="top">
       <h2 class="title">Group</h2>
       <button class="btn sm soft" id="commQrApp">${icon('share')}Share app</button>
     </header>
+    ${switcherHtml}
 
     ${g && g.key ? `<div class="comm-hero">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
@@ -330,7 +371,8 @@ async function renderFamily(el, skipAutoSync = false) {
     </div>`;
 
   /* ---------- Events ---------- */
-  const openGroupEditor = (existing) => {
+  const openGroupEditor = async (existing) => {
+    if (!existing) await ensureDisplayName();
     const sh = openSheet(`<h2>${existing ? 'Edit Local Group' : 'Start a Live Group'}</h2>
       <p class="note" style="margin:0 0 12px">Generates a private 256-bit encryption key on your phone. Only people who scan your QR code can read or join this group.</p>
       <div class="card list" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
@@ -345,6 +387,7 @@ async function renderFamily(el, skipAutoSync = false) {
       if (!name) return toast('Enter a group name');
       const key = (existing && existing.key) || (window.CalerieSync ? window.CalerieSync.generateGroupKey() : '');
       await POST('/api/community/group', {
+        id: existing ? existing.id : undefined,
         name, city: $('#gcity', sh).value.trim(), meetup: $('#gmeet', sh).value.trim(), key
       });
       await closeSheet();
@@ -353,7 +396,7 @@ async function renderFamily(el, skipAutoSync = false) {
     };
     if (existing && $('#gleave', sh)) {
       $('#gleave', sh).onclick = async () => {
-        await POST('/api/community/group', { clear: true });
+        await POST('/api/community/group', { clear: true, id: existing.id });
         await closeSheet();
         render();
         toast('Left group');
@@ -372,8 +415,16 @@ async function renderFamily(el, skipAutoSync = false) {
   };
 
   if ($('#commCreateGrp', el)) $('#commCreateGrp', el).onclick = () => openGroupEditor(null);
+  if ($('#commAddMore', el)) $('#commAddMore', el).onclick = () => openGroupEditor(null);
   if ($('#commEditGrp', el)) $('#commEditGrp', el).onclick = () => openGroupEditor(g);
   if ($('#commScanGrp', el)) $('#commScanGrp', el).onclick = openGroupQrScanner;
+  if ($('#commScanMore', el)) $('#commScanMore', el).onclick = openGroupQrScanner;
+  $$('[data-selgrp]', el).forEach(b => {
+    b.onclick = async () => {
+      await POST('/api/community/select', { id: b.dataset.selgrp });
+      render();
+    };
+  });
   if ($('#commQrApp', el)) $('#commQrApp', el).onclick = showAppQr;
   if ($('#commQrApp2', el)) $('#commQrApp2', el).onclick = showAppQr;
   $('#commShareChk', el).onclick = () => shareOrCopy('Calerie.ai Check-in', checkinText);
@@ -470,8 +521,9 @@ async function handleCommunityLinks() {
     if (m) {
       const g = b64uDecode(m[1]);
       if (g && g.name && g.key) {
-        await POST('/api/community/group', g);
         history.replaceState({ depth: 0 }, '', location.pathname);
+        await ensureDisplayName();
+        await POST('/api/community/group', g);
         S.tab = 'family'; render();
         toast('Joined ' + g.name + ' — syncing…', 3000);
       }

@@ -74,7 +74,7 @@
       labs: [],        // [{ id, day, marker, value, unit, flag, source, status }]
       experiments: [], // [{ id, name, hypothesis, metric, direction, start, end, baseline_days, registered }]
       pubmed_cache: {}, // { queryKey: { ts, items } }
-      community: { group: null, members: [], shared_meals: [], identity: null, last_sync: 0 }
+      community: { groups: [], active_group_id: null, identity: null }
     };
   }
 
@@ -134,7 +134,25 @@
           _state.profile.units = { weight: 'lb', height: 'ft' };
         }
         if (!_state.community || typeof _state.community !== 'object') {
-          _state.community = { group: null, members: [], shared_meals: [] };
+          _state.community = { groups: [], active_group_id: null, identity: null };
+        }
+        // Seamless v3.2 -> v3.3 migration from single group to multi-group array
+        if (!Array.isArray(_state.community.groups)) {
+          _state.community.groups = [];
+          if (_state.community.group && _state.community.group.name) {
+            const g = {
+              id: 'grp_1',
+              ..._state.community.group,
+              members: _state.community.members || [],
+              shared_meals: _state.community.shared_meals || [],
+              last_sync: _state.community.last_sync || 0
+            };
+            _state.community.groups.push(g);
+            _state.community.active_group_id = g.id;
+          }
+          delete _state.community.group;
+          delete _state.community.members;
+          delete _state.community.shared_meals;
         }
         return _state;
       }

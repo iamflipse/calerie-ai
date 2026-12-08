@@ -626,10 +626,13 @@
       });
     }
 
-    // Community (Local Group, P2P Check-ins, Leaderboards, Shared Meals)
+    // Community (Multi-Group E2E Encrypted Sync, Leaderboards, Shared Meals)
     if (p === '/api/community') {
       const day = u.searchParams.get('date') || localToday();
-      const comm = state.community || { group: null, members: [], shared_meals: [] };
+      const comm = state.community || { groups: [], active_group_id: null, identity: null };
+      const groups = comm.groups || [];
+      const active = groups.find(x => x.id === comm.active_group_id) || groups[0] || null;
+      if (active && comm.active_group_id !== active.id) comm.active_group_id = active.id;
       const myTotals = dayTotals(state, day);
       const mySteps = daySteps(state, day).steps || 0;
       const mySun = (state.daylight[day] && state.daylight[day].minutes) || 0;
@@ -639,55 +642,70 @@
         day, steps: mySteps, daylight_min: mySun, protein: Math.round(myTotals.protein),
         kcal: Math.round(myTotals.kcal), streak: myStreak, cheers: 0
       };
-      const all = [meRow, ...(comm.members || [])];
+      const members = (active && active.members) || [];
+      const all = [meRow, ...members];
       const rank = field => [...all].sort((a, b) => (b[field] || 0) - (a[field] || 0))
         .map(m => ({ id: m.id, name: m.name, color: m.color || '#FF6B2C', me: !!m.me, value: m[field] || 0 }));
       return jsonResp({
         day,
-        group: comm.group,
+        groups: groups.map(x => ({ id: x.id, name: x.name, city: x.city || '', meetup: x.meetup || '', key: x.key || '', count: (x.members || []).length + 1 })),
+        group: active,
         me: meRow,
-        members: comm.members || [],
+        members,
         boards: { steps: rank('steps'), sunlight: rank('daylight_min'), streak: rank('streak') },
-        shared_meals: (comm.shared_meals || []).slice(-20).reverse(),
+        shared_meals: ((active && active.shared_meals) || []).slice(-20).reverse(),
         today_meals: state.meals.filter(m => m.day === day)
       });
     }
-    if (p === '/api/community/group' && method === 'POST') {
-      if (!state.community) state.community = { group: null, members: [], shared_meals: [] };
-      state.community.group = body.clear ? null : {
-        name: String(body.name || 'My Local Group').slice(0, 60),
-        city: String(body.city || '').slice(0, 50),
-        meetup: String(body.meetup || '').slice(0, 80),
-        key: String(body.key || (state.community.group && state.community.group.key) || '').trim(),
-        created: localToday()
-      };
-      if (body.clear) { state.community.members = []; state.community.shared_meals = []; }
-      await G.CalerieDB.saveState();
-      return jsonResp({ ok: true, group: state.community.group });
+    if (p === '/api/community/select' && method === 'POST') {
+      if (!state.community) state.community = { groups: [], active_group_id: null, identity: null };
+      if ((state.community.groups || []).some(x => x.id === body.id)) {
+        state.community.active_group_id = body.id;
+        await G.CalerieDB.saveState();
+      }
+      return jsonResp({ ok: true, active_group_id: state.community.active_group_id });
     }
-    if (p === '/api/community/checkin' && method === 'POST') {
-      if (!state.community) state.community = { group: null, members: [], shared_meals: [] };
-      const m = {
-        id: body.id || ('m_' + G.CalerieDB.nextId()),
-        name: String(body.name || 'Member').slice(0, 40),
-        color: body.color || '#0E9F9E',
-        day: body.day || localToday(),
-        steps: Math.max(0, Number(body.steps) || 0),
-        daylight_min: Math.max(0, Number(body.daylight_min) || 0),
-        protein: Math.max(0, Math.round(Number(body.protein) || 0)),
-        kcal: Math.max(0, Math.round(Number(body.kcal) || 0)),
-        streak: Math.max(0, Number(body.streak) || 0),
-        cheers: 0,
-        ts: Date.now()
-      };
-      const idx = state.community.members.findIndex(x => x.name.toLowerCase() === m.name.toLowerCase());
-      if (idx >= 0) { m.cheers = state.community.members[idx].cheers || 0; state.community.members[idx] = m; }
-      else state.community.members.push(m);
+    if (p === '/api/community/group' && method === 'POST') {
+      if (!state.community) state.community = { groups: [], active_group_id: null, identity: null };
+      if (!Array.isArray(state.community.groups)) state.community.groups = [];
+      if (body.clear) {
+        const dropId = body.id || state.community.active_group_id;
+        state.community.groups = state.community.groups.filter(x => x.id !== dropId);
+        state.community.active_group_id = state.community.groups[0] ? state.community.groups[0].id : null;
+        await G.CalerieDB.saveState();
+        return jsonResp({ ok: true, group: state.community.groups[0] || null });
+      }
+      const key = String(body.key || '').trim();
+      let existing = body.id
+        ? state.community.groups.find(x => x.id === body.id)
+        : (key ? state.community.groups.find(x => x.key === key) : null);
+      if (existing) {
+        existing.name = String(body.name || existing.name).slice(0, 60);
+        existing.city = String(body.city != null ? body.city : existing.city || '').slice(0, 50);
+        existing.meetup = String(body.meetup != null ? body.meetup : existing.meetup || '').slice(0, 80);
+        if (key) existing.key = key;
+        state.community.active_group_id = existing.id;
+      } else {
+        existing = {
+          id: 'grp_' + G.CalerieDB.nextId(),
+          name: String(body.name || 'My Local Group').slice(0, 60),
+          city: String(body.city || '').slice(0, 50),
+          meetup: String(body.meetup || '').slice(0, 80),
+          key,
+          members: [],
+          shared_meals: [],
+          last_sync: 0,
+          created: localToday()
+        };
+        state.community.groups.push(existing);
+        state.community.active_group_id = existing.id;
+      }
       await G.CalerieDB.saveState();
-      return jsonResp({ ok: true, member: m });
+      return jsonResp({ ok: true, group: existing });
     }
     if (p === '/api/community/cheer' && method === 'POST') {
-      const m = (state.community?.members || []).find(x => String(x.id) === String(body.id));
+      const active = (state.community?.groups || []).find(x => x.id === state.community.active_group_id);
+      const m = (active?.members || []).find(x => String(x.id) === String(body.id));
       if (m) { m.cheers = (m.cheers || 0) + 1; await G.CalerieDB.saveState(); }
       return jsonResp({ ok: true, cheers: m ? m.cheers : 0 });
     }
