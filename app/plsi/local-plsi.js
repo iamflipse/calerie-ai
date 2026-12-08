@@ -152,16 +152,68 @@
     let verdict = 'no clear change';
     if (lo > 0) verdict = direction === 'up' ? 'supported' : 'went the other way';
     else if (hi < 0) verdict = direction === 'down' ? 'supported' : 'went the other way';
+    const bm = Math.round(m1 * 100) / 100;
+    const am = Math.round(m2 * 100) / 100;
+    const df = Math.round(diff * 100) / 100;
+    const loR = Math.round(lo * 100) / 100;
+    const hiR = Math.round(hi * 100) / 100;
+    const why = verdict === 'supported'
+      ? `Based on ${base.length} baseline days vs ${during.length} days during — 95% interval stays ${direction === 'up' ? 'above' : 'below'} zero`
+      : verdict === 'went the other way'
+        ? `Based on ${base.length} baseline days vs ${during.length} days during — moved opposite to expected`
+        : `Based on ${base.length} baseline days vs ${during.length} days during — 95% interval crosses zero (within normal noise)`;
     return {
-      before_mean: Math.round(m1 * 100) / 100,
-      after_mean: Math.round(m2 * 100) / 100,
-      difference: Math.round(diff * 100) / 100,
-      lo: Math.round(lo * 100) / 100,
-      hi: Math.round(hi * 100) / 100,
+      before_mean: bm,
+      after_mean: am,
+      baseline_mean: bm,
+      intervention_mean: am,
+      difference: df,
+      lo: loR,
+      hi: hiR,
       effect_size: Math.round(effect * 100) / 100,
       n_before: base.length,
       n_after: during.length,
-      verdict
+      verdict,
+      why
+    };
+  }
+
+  function beforeAfterDraws(series, start, end, direction = 'down') {
+    const base = series.filter(([d]) => d < start).map(([, v]) => v);
+    const during = series.filter(([d]) => d >= start && (!end || d <= end)).map(([, v]) => v);
+    if (base.length < 1 || during.length < 1) {
+      return { verdict: 'not enough data', why: `Need 1+ draw before (${base.length}) and on/after start date (${during.length})` };
+    }
+    const mean = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+    const m1 = mean(base), m2 = mean(during), diff = m2 - m1;
+    const bm = Math.round(m1 * 100) / 100;
+    const am = Math.round(m2 * 100) / 100;
+    const df = Math.round(diff * 100) / 100;
+    if (base.length >= 3 && during.length >= 3) {
+      const variance = (arr, m) => arr.reduce((a, b) => a + (b - m) ** 2, 0) / Math.max(1, arr.length - 1);
+      const se = Math.sqrt(variance(base, m1) / base.length + variance(during, m2) / during.length);
+      const lo = diff - 1.96 * se, hi = diff + 1.96 * se;
+      let verdict = 'no clear change';
+      if (lo > 0) verdict = direction === 'up' ? 'supported' : 'went the other way';
+      else if (hi < 0) verdict = direction === 'down' ? 'supported' : 'went the other way';
+      return {
+        baseline_mean: bm, intervention_mean: am, difference: df,
+        lo: Math.round(lo * 100) / 100, hi: Math.round(hi * 100) / 100,
+        n_before: base.length, n_after: during.length, verdict,
+        why: `Based on ${base.length} draws before vs ${during.length} draws during`
+      };
+    }
+    const pct = Math.abs(m1) > 1e-6 ? Math.abs(diff / m1) : Math.abs(diff);
+    let verdict = 'no clear change';
+    if (pct >= 0.02 || Math.abs(diff) >= 0.3) {
+      const movedUp = diff > 0;
+      verdict = (movedUp && direction === 'up') || (!movedUp && direction === 'down') ? 'supported' : 'went the other way';
+    }
+    return {
+      baseline_mean: bm, intervention_mean: am, difference: df,
+      lo: null, hi: null,
+      n_before: base.length, n_after: during.length, verdict,
+      why: `${base.length} draw${base.length === 1 ? '' : 's'} before vs ${during.length} during (add 3+ draws each for a 95% interval)`
     };
   }
 
@@ -340,12 +392,30 @@
       }
     }
 
-    // Experiments
-    const experiments = (state.experiments || []).map(e => ({
-      ...e,
-      label: (METRICS[e.metric] && METRICS[e.metric][0]) || e.metric,
-      result: beforeAfter(daily[e.metric] || [], e.start, e.end, e.baseline_days || 30, e.direction || 'up')
-    }));
+    // Experiments (supports daily Body metrics + PhenoAge + Blood markers)
+    const bloodSeriesMap = Object.fromEntries(blood.map(b => [b.key, b.series]));
+    const experiments = (state.experiments || []).map(e => {
+      const m = e.metric || '';
+      if (m === 'clock:phenoage') {
+        const pts = (clock.points || []).map(p => [p.day, p.phenoage]);
+        return { ...e, label: 'Biological Age (PhenoAge)', kind: 'blood', result: beforeAfterDraws(pts, e.start, e.end, e.direction || 'down') };
+      }
+      if (m === 'clock:phenoage_delta') {
+        const pts = (clock.points || []).map(p => [p.day, p.delta]);
+        return { ...e, label: 'PhenoAge Gap (vs calendar age)', kind: 'blood', result: beforeAfterDraws(pts, e.start, e.end, e.direction || 'down') };
+      }
+      if (m.startsWith('blood:')) {
+        const mk = m.slice(6);
+        const lbl = (MARKERS[mk] && MARKERS[mk].label) || mk;
+        return { ...e, label: lbl, kind: 'blood', result: beforeAfterDraws(bloodSeriesMap[mk] || [], e.start, e.end, e.direction || 'down') };
+      }
+      return {
+        ...e,
+        label: (METRICS[m] && METRICS[m][0]) || m,
+        kind: 'daily',
+        result: beforeAfter(daily[m] || [], e.start, e.end, e.baseline_days || 30, e.direction || 'up')
+      };
+    });
 
     // Daily order (Move / Sunlight) — matches plsi/web/index.html schema (step, rule, measured, hit, days, pct)
     const steps30 = (daily.steps || []).slice(-30);
