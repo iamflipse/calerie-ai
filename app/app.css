@@ -1,4 +1,11 @@
 /* Calerie.ai — Google Fit Material You design system. */
+@font-face {
+  font-family: 'CalerieSans';
+  src: url('./vendor/fonts/plus-jakarta-sans.woff2') format('woff2');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --bg: #F8F9FA; --card: #FFFFFF; --card2: #F1F3F4; --ink: #202124; --muted: #5F6368; --faint: #80868B;
   --line: #E8EAED; --track: #E8F0FE; --accent: #1A73E8; --accent-soft: #E8F0FE;
@@ -20,8 +27,9 @@ html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg);
   color: var(--ink); overscroll-behavior-y: none;
-  font: 15.5px/1.45 "Google Sans", -apple-system, BlinkMacSystemFont, "Plus Jakarta Sans", "Inter", "Segoe UI", Roboto, system-ui, sans-serif;
+  font: 15px/1.45 'CalerieSans', "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
+  letter-spacing: -0.006em;
 }
 :root[data-theme="dark"] body {
   background: var(--bg);

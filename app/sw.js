@@ -1,5 +1,5 @@
 /* Calerie.ai offline service worker (PWA shell + offline WASM/PDF/barcode assets). */
-const CACHE = 'calerie-offline-v42';
+const CACHE = 'calerie-offline-v43';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './app.css',
   './local-db.js', './local-ai.js', './local-forkcast.js',
@@ -9,7 +9,7 @@ const SHELL = [
   './plsi/index.html', './plsi/local-plsi.js',
   './vendor/sql-wasm.js', './vendor/sql-wasm.wasm',
   './vendor/pdf.min.mjs', './vendor/pdf.worker.min.mjs',
-  './vendor/zxing.min.js', './vendor/qrcode.js', './vendor/calerie-sync.js', './icons/icon-192.png'
+  './vendor/zxing.min.js', './vendor/qrcode.js', './vendor/calerie-sync.js', './vendor/fonts/plus-jakarta-sans.woff2', './icons/icon-192.png'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
