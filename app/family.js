@@ -1,6 +1,11 @@
-/* Calerie.ai Group / Community: Local WhatsApp Chapters, 1-Tap Check-ins, Shared Meals & P2P QR Share.
-   100% private, zero copy-paste codes, zero corporate cloud. */
+/* Calerie.ai Group: Real, Live, End-to-End Encrypted Group Sync (AES-256-GCM over public Nostr relays).
+   - Zero accounts, zero passwords, $0 forever, zero hosting.
+   - Up to 60+ people scan one QR code to share live Steps, Sunlight, Protein, Streaks, Cheers & Meals.
+   - Relays see ONLY AES-256 ciphertext; blood work NEVER leaves your phone. */
 'use strict';
+
+const APP_SHARE_BASE = 'https://iamflipse.github.io/calerie-ai/app/';
+let _syncBusy = false;
 
 function renderQrSvg(text) {
   try {
@@ -9,9 +14,7 @@ function renderQrSvg(text) {
     qr.addData(String(text));
     qr.make();
     return qr.createSvgTag({ scalable: true, margin: 2 });
-  } catch (e) {
-    return '';
-  }
+  } catch (e) { return ''; }
 }
 
 function b64uEncode(obj) {
@@ -28,11 +31,6 @@ function b64uDecode(str) {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return JSON.parse(new TextDecoder().decode(bytes));
-}
-
-function openWhatsApp(text) {
-  // Direct location navigation guarantees Android WebView's shouldOverrideUrlLoading opens WhatsApp natively
-  window.location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
 }
 
 async function shareOrCopy(title, text, url) {
@@ -53,49 +51,230 @@ async function shareOrCopy(title, text, url) {
   return false;
 }
 
-const APP_SHARE_BASE = 'https://iamflipse.github.io/calerie-ai/app/';
+async function ensureIdentity(state) {
+  if (!state.community) state.community = { group: null, members: [], shared_meals: [], identity: null, last_sync: 0 };
+  if (!state.community.identity && window.CalerieSync) {
+    state.community.identity = window.CalerieSync.generateDeviceIdentity();
+    await window.CalerieDB.saveState();
+  }
+  return state.community.identity;
+}
 
-async function renderFamily(el) {
+async function syncGroupLive(meRow, silent = true) {
+  if (_syncBusy || !window.CalerieSync) return false;
+  const state = await window.CalerieDB.loadState();
+  const g = state.community && state.community.group;
+  if (!g || !g.key) return false;
+
+  _syncBusy = true;
+  try {
+    const id = await ensureIdentity(state);
+    const day = meRow.day || today();
+    // 1. Publish my encrypted daily check-in (replaces earlier update for today automatically via NIP-78)
+    await window.CalerieSync.publishEncrypted(id, g.key, `day:${day}`, {
+      type: 'checkin',
+      name: meRow.name,
+      color: meRow.color,
+      day,
+      steps: meRow.steps,
+      daylight_min: meRow.daylight_min,
+      protein: meRow.protein,
+      kcal: meRow.kcal,
+      streak: meRow.streak
+    }).catch(() => {});
+
+    // 2. Fetch & decrypt all group events from the last 7 days
+    const since = Math.floor(Date.now() / 1000) - 7 * 86400;
+    const events = await window.CalerieSync.fetchGroupEvents(g.key, since);
+    const byMember = new Map();
+    const cheerCounts = new Map();
+    const mealsById = new Map();
+
+    // Sort oldest -> newest so latest update per member wins
+    events.sort((a, b) => a.created_at - b.created_at);
+    for (const ev of events) {
+      const p = ev.data;
+      if (!p || !p.type) continue;
+      if (p.type === 'checkin' && p.day === day && ev.pubkey !== id.pubkey) {
+        byMember.set(ev.pubkey, {
+          id: ev.pubkey,
+          name: String(p.name || 'Member').slice(0, 40),
+          color: p.color || '#0E9F9E',
+          day: p.day,
+          steps: Number(p.steps) || 0,
+          daylight_min: Number(p.daylight_min) || 0,
+          protein: Math.round(Number(p.protein) || 0),
+          kcal: Math.round(Number(p.kcal) || 0),
+          streak: Number(p.streak) || 0,
+          cheers: 0,
+          ts: ev.created_at * 1000
+        });
+      } else if (p.type === 'cheer' && p.day === day && p.target) {
+        const key = `${p.target}:${ev.pubkey}`;
+        cheerCounts.set(key, p.target);
+      } else if (p.type === 'meal' && p.meal_id) {
+        mealsById.set(p.meal_id, {
+          id: p.meal_id,
+          by: String(p.by || 'Member').slice(0, 40),
+          name: String(p.name || 'Meal').slice(0, 80),
+          kcal: Math.round(Number(p.kcal) || 0),
+          protein: Math.round((Number(p.protein) || 0) * 10) / 10,
+          carbs: Math.round((Number(p.carbs) || 0) * 10) / 10,
+          fat: Math.round((Number(p.fat) || 0) * 10) / 10,
+          items: Array.isArray(p.items) ? p.items : [],
+          day: p.day || day
+        });
+      }
+    }
+
+    for (const target of cheerCounts.values()) {
+      if (byMember.has(target)) byMember.get(target).cheers++;
+    }
+
+    state.community.members = Array.from(byMember.values());
+    state.community.shared_meals = Array.from(mealsById.values()).slice(-20);
+    state.community.last_sync = Date.now();
+    await window.CalerieDB.saveState();
+    if (!silent) toast('Group synced');
+    return true;
+  } catch (e) {
+    if (!silent) toast('Offline — showing last synced board');
+    return false;
+  } finally {
+    _syncBusy = false;
+  }
+}
+
+async function openGroupQrScanner() {
+  let stream = null, scanT = null, reader = null, busy = false;
+  const stop = () => {
+    clearTimeout(scanT);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  };
+  const el = openSheet(`<video autoplay playsinline muted></video>
+    <div class="head"><button class="iconbtn" data-act="close" aria-label="Close">${icon('x')}</button><h2>Scan Group QR</h2><span style="width:44px"></span></div>
+    <div class="hint" id="qrhint">Point your camera at a group invite QR code</div>
+    <div class="frame bc"><i></i><i></i><i></i><i></i></div>
+    <div class="ctl" style="padding-bottom:24px">
+      <div style="max-width:340px;margin:0 auto;display:flex;gap:8px">
+        <input class="inp" id="qrlink" placeholder="Or paste group invite link" style="height:46px;font-size:14px">
+        <button class="btn sm" id="qrgo" style="background:#fff;color:#000;height:46px">Join</button>
+      </div>
+    </div>`, { cls: 'cam', onClose: stop });
+
+  const acceptLink = async (raw) => {
+    if (busy) return;
+    const m = String(raw || '').match(/[#?&]join=([A-Za-z0-9_-]+)/);
+    if (!m) return toast('Not a valid Calerie group QR or link');
+    busy = true;
+    try {
+      const g = b64uDecode(m[1]);
+      if (!g || !g.name || !g.key) throw new Error('Invalid group');
+      await POST('/api/community/group', g);
+      await closeSheet();
+      S.tab = 'family';
+      render();
+      toast('Joined ' + g.name + ' — syncing…');
+    } catch (e) {
+      busy = false;
+      toast('Could not read that group invite');
+    }
+  };
+
+  $('#qrgo', el).onclick = () => acceptLink($('#qrlink', el).value.trim());
+
+  const v = $('video', el);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+    let detect = null;
+    if ('BarcodeDetector' in window) {
+      try {
+        const bd = new BarcodeDetector({ formats: ['qr_code'] });
+        detect = async () => { const r = await bd.detect(v); return r.length ? r[0].rawValue : null; };
+      } catch (e) {}
+    }
+    if (!detect) {
+      if (!window.ZXing) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = './vendor/zxing.min.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
+      reader = new ZXing.BrowserMultiFormatReader();
+      detect = async () => { try { return reader.decode(v).getText(); } catch (e) { return null; } };
+    }
+    const tick = async () => {
+      if (!stream || busy) return;
+      try {
+        if (v.videoWidth) {
+          const val = await detect();
+          if (val && val.includes('join=')) return acceptLink(val);
+        }
+      } catch (e) {}
+      scanT = setTimeout(tick, 250);
+    };
+    tick();
+  } catch (e) {
+    $('#qrhint', el).textContent = 'Camera unavailable — paste the invite link below';
+  }
+}
+
+async function renderFamily(el, skipAutoSync = false) {
   const day = today();
   const d = await GET('/api/community?date=' + day);
   if (S.tab !== 'family') return;
 
   const g = d.group;
   const me = d.me;
+  const members = d.members || [];
+  const allBoard = [me, ...members];
   const todayMeals = d.today_meals || [];
+  const sharedMeals = d.shared_meals || [];
   const prettyDay = dparse(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const checkinText = `Calerie.ai · ${prettyDay}\n🔥 ${me.streak}-day streak · ${fmt(me.steps)} steps · ${me.daylight_min}m sun · ${me.protein}g protein`;
+
+  const boardHtml = (title, rows, unit) => {
+    const max = Math.max(1, ...rows.map(r => r.value || 0));
+    return `<div class="card" style="padding:14px 16px;margin-bottom:10px">
+      <div style="font-weight:800;font-size:15px;margin-bottom:8px">${title}</div>
+      ${rows.map((r, i) => `<div class="lb ${r.me ? 'me' : ''}">
+        <span class="rk">${i + 1}</span>${avatar(r)}
+        <span class="nm">${esc(r.name)}${r.me ? ' (you)' : ''}</span>
+        <div class="bar"><i style="width:${Math.round(((r.value || 0) / max) * 100)}%;background:${esc(r.color || '#FF6B2C')}"></i></div>
+        <b>${fmt(r.value || 0)}${unit}</b>
+      </div>`).join('')}
+    </div>`;
+  };
 
   el.innerHTML = `<header class="top">
       <h2 class="title">Group</h2>
       <button class="btn sm soft" id="commQrApp">${icon('share')}Share app</button>
     </header>
 
-    ${g ? `<div class="comm-hero">
+    ${g && g.key ? `<div class="comm-hero">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
           <div>
-            <div class="eyebrow">Local Group${g.city ? ' · ' + esc(g.city) : ''}</div>
+            <div class="eyebrow">Encrypted Live Group${g.city ? ' · ' + esc(g.city) : ''}</div>
             <h3>${esc(g.name)}</h3>
-            ${g.meetup ? `<div class="sub">Next meetup · <strong style="color:#fff">${esc(g.meetup)}</strong></div>` : ''}
+            ${g.meetup ? `<div class="sub">Next meetup · <strong style="color:#fff">${esc(g.meetup)}</strong></div>` : '<div class="sub">End-to-end encrypted · zero accounts</div>'}
           </div>
           <button class="btn sm soft" id="commEditGrp" style="min-height:34px;padding:0 12px;font-size:12.5px">Edit</button>
         </div>
         <div class="comm-row" style="margin-top:16px">
-          ${g.whatsapp_url ? `<a class="btn sm wa-btn" href="${esc(g.whatsapp_url)}" style="text-decoration:none;text-align:center">Open WhatsApp</a>` : ''}
-          <button class="btn sm soft" id="commInvite">Invite QR</button>
+          <button class="btn sm" id="commInvite" style="background:#FFFFFF;color:#111316">Invite QR</button>
+          <button class="btn sm soft" id="commSync">${_syncBusy ? 'Syncing…' : 'Sync now'}</button>
         </div>
       </div>`
     : `<div class="comm-hero">
-        <div class="eyebrow">Local Chapter · Zero Cloud</div>
-        <h3>Your Local Group</h3>
-        <div class="sub">Link your local Calerie.ai WhatsApp group or household so your crew has 1-tap check-ins, meetups, and meal sharing.</div>
+        <div class="eyebrow">End-to-End Encrypted · $0 · Zero Login</div>
+        <h3>Live Local Group</h3>
+        <div class="sub">Start a group or scan a friend’s QR code. Up to 60+ people automatically sync Steps, Sunlight, Protein, Streaks, Cheers &amp; Shared Meals — blood work never leaves your phone.</div>
         <div class="comm-row" style="margin-top:16px">
-          <button class="btn sm" id="commCreateGrp" style="background:#FFFFFF;color:#111316">Set up my group</button>
+          <button class="btn sm" id="commCreateGrp" style="background:#FFFFFF;color:#111316">Start a group</button>
+          <button class="btn sm soft" id="commScanGrp">Scan QR</button>
         </div>
       </div>`}
 
-    <div class="section"><h3>Today’s Check-in</h3><span class="link">${esc(prettyDay)}</span></div>
-    <div class="card" style="padding:16px;margin-bottom:12px">
+    <div class="section"><h3>Today’s Board</h3><span class="link">${allBoard.length} ${allBoard.length === 1 ? 'person' : 'people'}</span></div>
+    <div class="card" style="padding:16px;margin-bottom:10px">
       <div class="comm-stats">
         <div class="comm-stat"><b>${me.streak}d</b><small>Streak</small></div>
         <div class="comm-stat"><b>${fmt(me.steps)}</b><small>Steps</small></div>
@@ -103,21 +282,42 @@ async function renderFamily(el) {
         <div class="comm-stat"><b>${me.protein}g</b><small>Protein</small></div>
       </div>
       <div class="comm-row">
-        <button class="btn sm wa-btn" id="commWaChk">Drop in WhatsApp</button>
-        <button class="btn sm soft" id="commShareChk">Share</button>
+        <button class="btn sm soft" id="commShareChk">${icon('share')}Share check-in</button>
+        ${todayMeals.length && g && g.key ? `<button class="btn sm soft" id="commPushMeal">Share meal to group</button>` : ''}
       </div>
-      <p class="note" style="margin:10px 2px 0;font-size:12px">Drops a clean 1-line check-in to your group chat. Blood work never leaves your phone.</p>
     </div>
 
-    <div class="section"><h3>Share a Meal</h3><span class="link">${todayMeals.length ? todayMeals.length + ' today' : ''}</span></div>
-    ${todayMeals.length
-      ? `<div class="card list" style="margin-bottom:12px">${todayMeals.map(m => `<button class="li" data-sharemeal="${m.id}">
-          <span class="k">${esc(m.name)}<small>${fmt(m.kcal)} kcal · P ${r1(m.protein)}g · C ${r1(m.carbs)}g · F ${r1(m.fat)}g</small></span>
-          <span class="v" style="color:var(--good);font-weight:700;font-size:13px">WhatsApp ${icon('right')}</span>
-        </button>`).join('')}</div>`
-      : `<div class="card" style="padding:14px 16px;margin-bottom:12px">
-          <p class="note" style="margin:0">Log a meal on Home to drop a 1-tap copyable meal card into your WhatsApp group.</p>
-        </div>`}
+    ${members.length ? members.map(m => `<div class="card" style="padding:13px 15px;margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:10px">
+        ${avatar(m)}
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:800;font-size:15px">${esc(m.name)}</div>
+          <div class="muted small" style="margin-top:2px;font-weight:600">
+            ${fmt(m.steps)} steps · ${m.daylight_min}m sun · ${m.protein}g P · 🔥 ${m.streak}
+          </div>
+        </div>
+        <button class="btn sm soft" data-cheer="${esc(m.id)}">👏 ${m.cheers || 0}</button>
+      </div>
+    </div>`).join('')
+    : (g && g.key ? `<div class="card" style="padding:14px 16px;margin-bottom:12px"><p class="note" style="margin:0">Tap <b>Invite QR</b> above and have friends scan your screen — their live steps, sunlight, protein &amp; streaks will appear here automatically.</p></div>` : '')}
+
+    ${members.length ? `
+      <div class="section"><h3>Leaderboards</h3><span class="link">today</span></div>
+      ${boardHtml('Steps', d.boards.steps, '')}
+      ${boardHtml('Outdoor Sunlight', d.boards.sunlight, 'm')}
+      ${boardHtml('Streak', d.boards.streak, 'd')}
+    ` : ''}
+
+    ${sharedMeals.length ? `
+      <div class="section"><h3>Group Meals</h3><span class="link">${sharedMeals.length} shared</span></div>
+      ${sharedMeals.map(sm => `<div class="card" style="padding:13px 15px;margin-bottom:8px;display:flex;align-items:center;gap:10px">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:800;font-size:15px">${esc(sm.name)}</div>
+          <div class="muted small" style="margin-top:2px">By ${esc(sm.by)} · ${fmt(sm.kcal)} kcal · P ${r1(sm.protein)}g · C ${r1(sm.carbs)}g · F ${r1(sm.fat)}g</div>
+        </div>
+        <button class="btn sm soft" data-copymeal="${esc(sm.id)}">Log today</button>
+      </div>`).join('')}
+    ` : ''}
 
     <div class="section"><h3>Peer-to-Peer</h3></div>
     <div class="card" style="padding:16px">
@@ -125,33 +325,31 @@ async function renderFamily(el) {
       <p class="note" style="margin:0 0 12px">No App Store, no gatekeepers. Show your QR code at a meetup or start a local group in your city.</p>
       <div class="comm-row">
         <button class="btn sm" id="commQrApp2">Show QR</button>
-        <button class="btn sm wa-btn" id="commWaApp">WhatsApp</button>
         <a class="btn sm soft" href="https://iamflipse.github.io/calerie-ai/#community" style="text-decoration:none;text-align:center">Lead a group</a>
       </div>
     </div>`;
 
-  /* ---------- Event wiring ---------- */
+  /* ---------- Events ---------- */
   const openGroupEditor = (existing) => {
-    const sh = openSheet(`<h2>${existing ? 'Edit Local Group' : 'Set Up Your Local Group'}</h2>
+    const sh = openSheet(`<h2>${existing ? 'Edit Local Group' : 'Start a Live Group'}</h2>
+      <p class="note" style="margin:0 0 12px">Generates a private 256-bit encryption key on your phone. Only people who scan your QR code can read or join this group.</p>
       <div class="card list" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
         <label>Group name<input class="inp" id="gname" placeholder="Austin Morning Walkers" value="${esc(existing ? existing.name : '')}" style="height:44px;margin-top:4px"></label>
         <label>City (optional)<input class="inp" id="gcity" placeholder="Austin, TX" value="${esc(existing ? existing.city : '')}" style="height:44px;margin-top:4px"></label>
         <label>Next meetup (optional)<input class="inp" id="gmeet" placeholder="Sat 8:00 AM · Town Lake Trail" value="${esc(existing ? existing.meetup : '')}" style="height:44px;margin-top:4px"></label>
-        <label>WhatsApp Group link<input class="inp" id="gwa" placeholder="https://chat.whatsapp.com/..." value="${esc(existing ? (existing.whatsapp_url || '') : '')}" style="height:44px;margin-top:4px"></label>
       </div>
-      <button class="btn" id="gsave" style="margin-top:14px">Save group</button>
+      <button class="btn" id="gsave" style="margin-top:14px">${existing ? 'Save group' : 'Create encrypted group'}</button>
       ${existing ? '<button class="btn ghost" id="gleave" style="margin-top:8px;color:var(--danger)">Leave group</button>' : ''}`, { panel: true });
     $('#gsave', sh).onclick = async () => {
       const name = $('#gname', sh).value.trim();
       if (!name) return toast('Enter a group name');
+      const key = (existing && existing.key) || (window.CalerieSync ? window.CalerieSync.generateGroupKey() : '');
       await POST('/api/community/group', {
-        name, city: $('#gcity', sh).value.trim(),
-        meetup: $('#gmeet', sh).value.trim(),
-        whatsapp_url: $('#gwa', sh).value.trim()
+        name, city: $('#gcity', sh).value.trim(), meetup: $('#gmeet', sh).value.trim(), key
       });
       await closeSheet();
       render();
-      toast('Group saved');
+      toast('Encrypted group ready!');
     };
     if (existing && $('#gleave', sh)) {
       $('#gleave', sh).onclick = async () => {
@@ -169,83 +367,116 @@ async function renderFamily(el) {
     const sh = openSheet(`<h2>Share Calerie.ai</h2>
       <p class="note" style="margin:0 0 14px">Point a friend’s phone camera at this QR code — works on iPhone &amp; Android with no App Store.</p>
       <div style="background:#fff;padding:18px;border-radius:18px;max-width:240px;margin:0 auto 14px">${svg}</div>
-      <div class="comm-row">
-        <button class="btn sm wa-btn" id="qrwa">WhatsApp</button>
-        <button class="btn sm soft" id="qrshare">Share link</button>
-      </div>`, { panel: true });
-    $('#qrwa', sh).onclick = () => openWhatsApp('Check out Calerie.ai — free open-source personal longevity & nutrition tracker (100% private, runs on your phone):\n' + url);
+      <button class="btn" id="qrshare">${icon('share')}Share link</button>`, { panel: true });
     $('#qrshare', sh).onclick = () => shareOrCopy('Calerie.ai', 'Open-source personal longevity super intelligence — 100% on your own device.', url);
   };
 
   if ($('#commCreateGrp', el)) $('#commCreateGrp', el).onclick = () => openGroupEditor(null);
   if ($('#commEditGrp', el)) $('#commEditGrp', el).onclick = () => openGroupEditor(g);
+  if ($('#commScanGrp', el)) $('#commScanGrp', el).onclick = openGroupQrScanner;
   if ($('#commQrApp', el)) $('#commQrApp', el).onclick = showAppQr;
   if ($('#commQrApp2', el)) $('#commQrApp2', el).onclick = showAppQr;
+  $('#commShareChk', el).onclick = () => shareOrCopy('Calerie.ai Check-in', checkinText);
+
+  if ($('#commSync', el)) {
+    $('#commSync', el).onclick = async () => {
+      $('#commSync', el).textContent = 'Syncing…';
+      await syncGroupLive(me, false);
+      if (S.tab === 'family') renderFamily(el, true);
+    };
+  }
 
   if ($('#commInvite', el)) {
     $('#commInvite', el).onclick = () => {
-      const link = APP_SHARE_BASE + '?group=' + encodeURIComponent(b64uEncode({
-        name: g.name, city: g.city || '', meetup: g.meetup || '', whatsapp_url: g.whatsapp_url || ''
-      }));
+      const link = APP_SHARE_BASE + '#join=' + b64uEncode({
+        name: g.name, city: g.city || '', meetup: g.meetup || '', key: g.key
+      });
       const svg = renderQrSvg(link);
       const sh = openSheet(`<h2>Invite to ${esc(g.name)}</h2>
-        <p class="note" style="margin:0 0 12px">Scan this QR code or send the 1-tap invite link in WhatsApp — members join automatically.</p>
-        ${svg ? `<div style="background:#fff;padding:16px;border-radius:18px;max-width:220px;margin:0 auto 12px">${svg}</div>` : ''}
-        <div class="comm-row">
-          <button class="btn sm wa-btn" id="grpwa">Send in WhatsApp</button>
-          <button class="btn sm soft" id="grpshare">Copy link</button>
-        </div>`, { panel: true });
-      $('#grpwa', sh).onclick = () => openWhatsApp(`Join ${g.name} on Calerie.ai${g.meetup ? ' (' + g.meetup + ')' : ''}:\n${link}`);
+        <p class="note" style="margin:0 0 12px">Have friends scan this QR code (in Calerie → Group → Scan QR, or iPhone Camera) or tap the invite link. Key stays end-to-end encrypted.</p>
+        ${svg ? `<div style="background:#fff;padding:16px;border-radius:18px;max-width:230px;margin:0 auto 12px">${svg}</div>` : ''}
+        <button class="btn" id="grpshare">${icon('share')}Share invite link</button>`, { panel: true });
       $('#grpshare', sh).onclick = () => shareOrCopy(`Join ${g.name}`, `Join ${g.name} on Calerie.ai:`, link);
     };
   }
 
-  $('#commWaChk', el).onclick = () => openWhatsApp(checkinText);
-  $('#commShareChk', el).onclick = () => shareOrCopy('Calerie.ai Check-in', checkinText);
-  if ($('#commWaApp', el)) $('#commWaApp', el).onclick = () => openWhatsApp('Check out Calerie.ai — free open-source personal longevity & nutrition tracker (100% private, runs on your phone):\nhttps://iamflipse.github.io/calerie-ai/');
+  if ($('#commPushMeal', el)) {
+    $('#commPushMeal', el).onclick = () => {
+      const sh = openSheet(`<h2>Share a Meal to ${esc(g.name)}</h2>
+        <p class="note" style="margin:0 0 10px">Pick one of today’s meals — it will appear in everyone’s Group tab with 1-tap logging.</p>
+        <div class="card list">${todayMeals.map(m => `<button class="li" data-pm="${m.id}">
+          <span class="k">${esc(m.name)}<small>${fmt(m.kcal)} kcal · P ${r1(m.protein)}g</small></span><span class="v">${icon('share')}</span>
+        </button>`).join('')}</div>`, { panel: true });
+      sh.onclick = async e => {
+        const b = e.target.closest('[data-pm]');
+        if (!b) return;
+        const m = todayMeals.find(x => String(x.id) === String(b.dataset.pm));
+        if (!m) return;
+        const state = await window.CalerieDB.loadState();
+        const id = await ensureIdentity(state);
+        const mealId = 'm_' + Date.now();
+        await window.CalerieSync.publishEncrypted(id, g.key, `meal:${mealId}`, {
+          type: 'meal', meal_id: mealId, by: me.name, name: m.name,
+          kcal: m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, day
+        });
+        await closeSheet();
+        toast('Shared to ' + g.name);
+        await syncGroupLive(me, true);
+        if (S.tab === 'family') renderFamily(el, true);
+      };
+    };
+  }
 
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-sharemeal]');
-    if (!b) return;
-    const m = todayMeals.find(x => String(x.id) === String(b.dataset.sharemeal));
-    if (!m) return;
-    const link = APP_SHARE_BASE + '?meal=' + encodeURIComponent(b64uEncode({
-      name: m.name, kcal: Math.round(m.kcal || 0),
-      protein: r1(m.protein || 0), carbs: r1(m.carbs || 0), fat: r1(m.fat || 0)
-    }));
-    openWhatsApp(`${m.name} — ${fmt(m.kcal)} kcal · ${r1(m.protein)}g P · ${r1(m.carbs)}g C · ${r1(m.fat)}g F\nLog in 1 tap: ${link}`);
+  el.addEventListener('click', async e => {
+    const ch = e.target.closest('[data-cheer]');
+    if (ch && g && g.key) {
+      const target = ch.dataset.cheer;
+      const state = await window.CalerieDB.loadState();
+      const id = await ensureIdentity(state);
+      ch.disabled = true;
+      await window.CalerieSync.publishEncrypted(id, g.key, `cheer:${target}:${day}`, { type: 'cheer', target, day }).catch(() => {});
+      await POST('/api/community/cheer', { id: target });
+      toast('Cheer sent!');
+      if (S.tab === 'family') renderFamily(el, true);
+      return;
+    }
+    const cm = e.target.closest('[data-copymeal]');
+    if (cm) {
+      const sm = sharedMeals.find(x => String(x.id) === String(cm.dataset.copymeal));
+      if (!sm) return;
+      const it = {
+        name: sm.name, brand: '', portion: '1 serving', grams: 100, qty: 1,
+        kcal: sm.kcal, protein: sm.protein, carbs: sm.carbs, fat: sm.fat,
+        fiber: null, sugar: null, sodium: null, source: 'manual', micro: null, match: null, ai: null
+      };
+      await POST('/api/meals', { day: today(), name: sm.name, source: 'manual', servings: 1, items: [it] });
+      toast(`Logged ${sm.name}`);
+    }
   });
+
+  // Auto-sync live encrypted group in background whenever Group tab opens
+  if (!skipAutoSync && g && g.key) {
+    syncGroupLive(me, true).then(ok => {
+      if (ok && S.tab === 'family') renderFamily(el, true);
+    });
+  }
 }
 
-/* Auto-handle 1-tap ?group= and ?meal= links on boot */
+/* Auto-handle 1-tap #join=... encrypted group invite links on boot */
 async function handleCommunityLinks() {
   try {
-    const sp = new URLSearchParams(location.search);
-    const grp = sp.get('group');
-    const meal = sp.get('meal');
-    if (grp) {
-      const g = b64uDecode(grp);
-      if (g && g.name) {
+    const raw = (location.hash || '') + '&' + (location.search || '');
+    const m = raw.match(/[#?&]join=([A-Za-z0-9_-]+)/);
+    if (m) {
+      const g = b64uDecode(m[1]);
+      if (g && g.name && g.key) {
         await POST('/api/community/group', g);
         history.replaceState({ depth: 0 }, '', location.pathname);
         S.tab = 'family'; render();
-        toast('Joined ' + g.name, 3000);
-      }
-    } else if (meal) {
-      const m = b64uDecode(meal);
-      if (m && m.name) {
-        const it = {
-          name: m.name, brand: '', portion: '1 serving', grams: 100, qty: 1,
-          kcal: Number(m.kcal) || 0, protein: Number(m.protein) || 0, carbs: Number(m.carbs) || 0, fat: Number(m.fat) || 0,
-          fiber: null, sugar: null, sodium: null, source: 'manual', micro: null, match: null, ai: null
-        };
-        await POST('/api/meals', { day: today(), name: m.name, source: 'manual', servings: 1, items: [it] });
-        history.replaceState({ depth: 0 }, '', location.pathname);
-        await loadDay(today()); render();
-        toast(`Logged ${m.name} (${fmt(m.kcal)} kcal)`, 3000);
+        toast('Joined ' + g.name + ' — syncing…', 3000);
       }
     }
-  } catch (e) { console.warn('Link import error:', e); }
+  } catch (e) { console.warn('Group join link error:', e); }
 }
 
 ACT.famShare = () => { S.tab = 'family'; render(); };

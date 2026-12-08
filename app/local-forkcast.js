@@ -658,10 +658,10 @@
         name: String(body.name || 'My Local Group').slice(0, 60),
         city: String(body.city || '').slice(0, 50),
         meetup: String(body.meetup || '').slice(0, 80),
-        whatsapp_url: String(body.whatsapp_url || '').trim().slice(0, 200),
-        node_url: String(body.node_url || '').trim().slice(0, 200),
+        key: String(body.key || (state.community.group && state.community.group.key) || '').trim(),
         created: localToday()
       };
+      if (body.clear) { state.community.members = []; state.community.shared_meals = []; }
       await G.CalerieDB.saveState();
       return jsonResp({ ok: true, group: state.community.group });
     }

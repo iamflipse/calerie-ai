@@ -9,7 +9,7 @@ const SHELL = [
   './plsi/index.html', './plsi/local-plsi.js',
   './vendor/sql-wasm.js', './vendor/sql-wasm.wasm',
   './vendor/pdf.min.mjs', './vendor/pdf.worker.min.mjs',
-  './vendor/zxing.min.js', './vendor/qrcode.js', './icons/icon-192.png'
+  './vendor/zxing.min.js', './vendor/qrcode.js', './vendor/calerie-sync.js', './icons/icon-192.png'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -74,7 +74,7 @@
       labs: [],        // [{ id, day, marker, value, unit, flag, source, status }]
       experiments: [], // [{ id, name, hypothesis, metric, direction, start, end, baseline_days, registered }]
       pubmed_cache: {}, // { queryKey: { ts, items } }
-      community: { group: null, members: [], shared_meals: [] }
+      community: { group: null, members: [], shared_meals: [], identity: null, last_sync: 0 }
     };
   }
 
