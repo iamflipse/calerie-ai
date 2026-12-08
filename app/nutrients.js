@@ -171,7 +171,7 @@ function editSupplement(s) {
   const el = openSheet(`${sheetHead(isNew ? 'New supplement' : 'Supplement', isNew ? '' : `<button class="iconbtn" id="spdel" aria-label="Delete">${icon('trash')}</button>`)}
     <div class="body">
       ${s._read ? `<div class="callout">Read from your photo by ${esc(s._read.model)} in ${Math.round(s._read.ms / 1000)} s. Check each number against the bottle.${s._read.notes.length ? '<br>' + s._read.notes.map(esc).join('<br>') : ''}</div>` : ''}
-      ${s.photo ? `<img class="edphoto" src="/photos/${s.photo}" alt="" style="object-fit:contain;background:var(--card);aspect-ratio:16/10">` : ''}
+      ${s.photo ? `<img class="edphoto" src="${s.photo.startsWith('data:') ? s.photo : '/photos/' + s.photo}" alt="" style="object-fit:contain;background:var(--card);aspect-ratio:16/10">` : ''}
       <label class="field"><span>Name</span><input class="inp" id="spname" value="${esc(s.name)}" maxlength="60" placeholder="Multivitamin"></label>
       <label class="field"><span>One dose is</span><input class="inp" id="spserv" value="${esc(s.serving_label || '')}" maxlength="40" placeholder="1 tablet"></label>
       <button class="card servrow" id="spdaily" style="width:100%;text-align:left;margin-bottom:6px"><span>Taken every day<small class="muted" style="display:block;font-weight:600;font-size:12.5px">Counted each day unless you untick it that day</small></span><i class="sw ${s.daily ? 'on' : ''}"></i></button>

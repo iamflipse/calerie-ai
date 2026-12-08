@@ -447,7 +447,42 @@
       const res = await G.CalerieAI.parseMealTextOffline(body.text || '');
       return jsonResp(res);
     }
-    if (p === '/api/analyze/photo' || p === '/api/analyze/label' || p === '/api/analyze/supplement') {
+    if (p === '/api/analyze/supplement') {
+      const ai = state.profile.ai || { provider: 'none' };
+      if (ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+        try {
+          const r = await G.CalerieAI.analyzeSupplementWithAI(ai, body.image);
+          if (r) return jsonResp(r);
+        } catch (e) {
+          return jsonResp({
+            name: '', brand: '', serving_label: '1 serving', micro: {}, other: [],
+            photo: body.image || null, model: 'Manual (AI error)', ms: 0,
+            notes: ['AI error: ' + e.message + '. Your label photo is attached below so you can enter the numbers directly.']
+          });
+        }
+      }
+      return jsonResp({
+        name: '', brand: '', serving_label: '1 serving', micro: {}, other: [],
+        photo: body.image || null, model: 'Photo attached', ms: 0,
+        notes: ['Label photo attached below so you can read off the numbers. To auto-read labels with AI, add a free Gemini, OpenAI, Claude, or Ollama key in Settings → AI Provider.']
+      });
+    }
+    if (p === '/api/analyze/label') {
+      const ai = state.profile.ai || { provider: 'none' };
+      if (ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+        try {
+          const r = await G.CalerieAI.analyzeLabelWithAI(ai, body.image);
+          if (r) return jsonResp(r);
+        } catch (e) { /* fall through to photo-attached manual entry */ }
+      }
+      return jsonResp({
+        name: '', brand: '', serving_label: '1 serving', grams: 100, servings_per_container: null,
+        kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: null, sugar: null, sodium: null, micro: {},
+        photo: body.image || null, model: 'Photo attached', ms: 0,
+        notes: ['Label photo attached. Enter the numbers from the panel, or add an AI key in Settings → AI Provider for automatic label reading.']
+      });
+    }
+    if (p === '/api/analyze/photo') {
       const ai = state.profile.ai || { provider: 'none' };
       if (!ai.provider || ai.provider === 'none' || (!ai.api_key && !ai.ollama_url)) {
         return jsonResp({

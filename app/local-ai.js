@@ -369,10 +369,41 @@
     return { empty: items.length === 0, name: parsed.name || 'Meal', items, health_score: null, model: res.model, ms: Date.now() - t0, notes: [] };
   }
 
+  async function analyzeSupplementWithAI(aiCfg, image) {
+    const t0 = Date.now();
+    const prompt = `Read this Supplement Facts label and return ONLY valid JSON: {"name":"product name","brand":"brand","serving_label":"e.g. 2 capsules","micro":{"vit_a":null,"vit_c":null,"vit_d":null,"vit_e":null,"vit_k":null,"b12":null,"folate":null,"iron":null,"calcium":null,"magnesium":null,"potassium":null,"zinc":null,"omega3":null,"satfat":null,"chol":null},"other":[{"name":"ingredient","amount":100,"unit":"mg"}]}. Units: vit_a/vit_d/vit_k/b12/folate in mcg, omega3/satfat in g, others in mg. Use null if not listed.`;
+    const res = await callVisionOrTextAI(aiCfg, prompt, image);
+    if (!res) return null;
+    const p = extractJson(res.text);
+    return {
+      name: p.name || '', brand: p.brand || '', serving_label: p.serving_label || '1 serving',
+      micro: p.micro || {}, other: Array.isArray(p.other) ? p.other : [],
+      photo: image, model: res.model, ms: Date.now() - t0, notes: []
+    };
+  }
+
+  async function analyzeLabelWithAI(aiCfg, image) {
+    const t0 = Date.now();
+    const prompt = `Read this Nutrition Facts label and return ONLY valid JSON: {"name":"product name","brand":"brand","serving_label":"e.g. 1 bar (40g)","grams":40,"servings_per_container":1,"kcal":180,"protein":10,"carbs":20,"fat":7,"fiber":3,"sugar":5,"sodium":150,"micro":{}}.`;
+    const res = await callVisionOrTextAI(aiCfg, prompt, image);
+    if (!res) return null;
+    const p = extractJson(res.text);
+    return {
+      name: p.name || 'Packaged food', brand: p.brand || '', serving_label: p.serving_label || '1 serving',
+      grams: Number(p.grams) || 100, servings_per_container: Number(p.servings_per_container) || null,
+      kcal: Number(p.kcal) || 0, protein: Number(p.protein) || 0, carbs: Number(p.carbs) || 0, fat: Number(p.fat) || 0,
+      fiber: p.fiber != null ? Number(p.fiber) : null, sugar: p.sugar != null ? Number(p.sugar) : null,
+      sodium: p.sodium != null ? Number(p.sodium) : null, micro: p.micro || {},
+      photo: image, model: res.model, ms: Date.now() - t0, notes: []
+    };
+  }
+
   G.CalerieAI = {
     parseMealTextOffline,
     lookupBarcode,
     callVisionOrTextAI,
-    analyzeMealWithAI
+    analyzeMealWithAI,
+    analyzeSupplementWithAI,
+    analyzeLabelWithAI
   };
 })(window);

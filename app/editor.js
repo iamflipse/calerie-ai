@@ -112,7 +112,7 @@ function edRender() {
   const d = new Date(m.ts), usdaN = m.items.filter(i => i.source === 'usda').length, aiN = m.items.filter(i => i.source === 'ai').length;
   const x = (k, u) => `<div><b>${t.partial[k] && !t[k] ? '–' : fmt(t[k]) + (t.partial[k] ? '+' : '')}</b>${u}${shareOfDay(k, t[k])}</div>`;
   $('#edbody', el).innerHTML = `
-    ${m.photo ? `<img class="edphoto" src="/photos/${m.photo}" alt="" ${L ? 'style="object-fit:contain;background:var(--card);aspect-ratio:16/10"' : ''}>` : ''}
+    ${m.photo ? `<img class="edphoto" src="${m.photo.startsWith('data:') ? m.photo : '/photos/' + m.photo}" alt="" ${L ? 'style="object-fit:contain;background:var(--card);aspect-ratio:16/10"' : ''}>` : ''}
     <div class="ednamerow"><input class="edname" id="edname" value="${esc(m.name)}" placeholder="Name this meal" maxlength="80">
       <button class="iconbtn ${m.saved ? 'on' : ''}" data-act="edStar" aria-label="Save for later">${icon('bookmark')}</button></div>
     <div class="edmeta"><span>${esc(niceDay(m.day))}</span>
