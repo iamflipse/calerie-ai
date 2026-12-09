@@ -49,8 +49,9 @@ svg { display: block; }
 /* ---------- page shell ---------- */
 .page { padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 108px); }
 .top { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-bottom: 10px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 24px; letter-spacing: -.025em; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 24px; letter-spacing: -.025em; }
 .brand img { width: 30px; height: 30px; border-radius: 9px; }
+.brand-mark { width: 34px; height: auto; display: block; color: var(--ink); flex-shrink: 0; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
 .pill .ico { width: 18px; height: 18px; color: var(--accent); fill: var(--accent); stroke: none; }
 h2.title { font-size: 24px; font-weight: 800; letter-spacing: -.025em; }
@@ -328,7 +329,7 @@ input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; backgroun
 input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--btn); border: 4px solid var(--card); }
 .ticks { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-top: 2px; }
 .welcome { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-.welcome img { width: 104px; height: 104px; border-radius: 30px; box-shadow: 0 16px 40px rgba(255,107,44,.28); margin-bottom: 28px; }
+.welcome img { width: 104px; height: 104px; border-radius: 30px; box-shadow: 0 16px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08); margin-bottom: 28px; }
 .welcome h1 { font-size: 40px; }
 .welcome ul { list-style: none; padding: 0; margin: 28px 0 0; text-align: left; display: grid; gap: 16px; }
 .welcome li { display: flex; gap: 14px; align-items: center; font-weight: 600; }
