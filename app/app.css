@@ -49,11 +49,11 @@ svg { display: block; }
 /* ---------- page shell ---------- */
 .page { padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 108px); }
 .top { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-bottom: 10px; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 24px; letter-spacing: -.025em; }
 .brand img { width: 30px; height: 30px; border-radius: 9px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
 .pill .ico { width: 18px; height: 18px; color: var(--accent); fill: var(--accent); stroke: none; }
-h2.title { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+h2.title { font-size: 24px; font-weight: 800; letter-spacing: -.025em; }
 .section { display: flex; align-items: center; justify-content: space-between; margin: 22px 4px 10px; }
 .section h3 { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
 .section .link { color: var(--muted); font-weight: 600; font-size: 14px; }

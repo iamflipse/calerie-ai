@@ -36,7 +36,7 @@
       diet: 'balanced',
       diet_label: 'Balanced',
       units: { weight: 'lb', height: 'ft' },
-      theme: 'light',
+      theme: 'dark',
       add_burned: false,
       rollover: false,
       rollover_cap: 200,

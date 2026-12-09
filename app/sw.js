@@ -1,5 +1,5 @@
 /* Calerie.ai offline service worker (PWA shell + offline WASM/PDF/barcode assets). */
-const CACHE = 'calerie-offline-v45';
+const CACHE = 'calerie-offline-v46';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './app.css',
   './local-db.js', './local-ai.js', './local-forkcast.js',

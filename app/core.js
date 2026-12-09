@@ -359,10 +359,10 @@ function syncNative() {
 
 /* ---------- theme ---------- */
 function applyTheme() {
-  const pref = S.profile?.theme || 'system';
+  const pref = S.profile?.theme || 'dark';
   const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const c = dark ? '#0D0E10' : '#F4F2EC';
+  const c = dark ? '#111318' : '#F8F9FA';
   $('meta[name=theme-color]').content = c;
   try { window.ForkcastApp && window.ForkcastApp.setBars(c, dark); } catch (e) { /* not in the Android app */ }
 }
