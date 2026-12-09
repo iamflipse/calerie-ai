@@ -103,7 +103,7 @@ function renderSettings(el) {
     <div class="card list">
       <a class="li" href="/static/Cal.apk"><span class="k">Android app<small>${isApp ? 'Installed: version ' + esc(nativeCall('appVersion') || '1') + '. Tap to download the latest' : 'Download and install the APK'}</small></span><span class="v">${icon('download')}</span></a>
       <div class="li"><span class="k">Home-screen widget<small>${isApp ? 'Long-press the home screen, choose Widgets, then Forkcast' : 'Comes with the Android app: calories left and macros'}</small></span></div>
-      <button class="li" data-act="setAI"><span class="k">AI Provider (optional)<small id="aistat">Offline USDA mode</small></span><span class="v">${icon('right')}</span></button>
+      <button class="li" data-act="setAI"><span class="k">Smart Photo &amp; Label AI (free)<small id="aistat">Offline mode · tap to add free Gemini key</small></span><span class="v">${icon('right')}</span></button>
       <div class="li"><span class="k">Nutrition numbers<small id="usdastat">USDA FoodData Central (13,602 foods on-device)</small></span></div>
     </div>
     <div class="card list" style="margin-top:18px">
@@ -114,33 +114,62 @@ function renderSettings(el) {
     <p class="note" style="text-align:center;padding:18px 0 0">Calerie.ai · 100% private, runs on your own device</p>`;
   GET('/api/ai/status').then(s => {
     const a = $('#aistat'), u = $('#usdastat'); if (!a) return;
-    a.textContent = s.model || 'Offline USDA Parser';
+    const ai = S.profile && S.profile.ai;
+    if (ai && ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+      const names = { gemini: 'Google Gemini', openai: 'OpenAI', anthropic: 'Anthropic', openrouter: 'OpenRouter', ollama: 'Local Ollama' };
+      a.textContent = `${names[ai.provider] || ai.provider} active ✓`;
+    } else {
+      a.textContent = 'Offline mode · tap to add free Gemini key';
+    }
     u.textContent = `USDA FoodData Central · ${fmt((s.usda && s.usda.foods) || 13602)} foods on this device`;
   }).catch(() => {});
 }
 ACT.setAI = () => {
   const ai = S.profile.ai || { provider: 'none', api_key: '', model: '', ollama_url: '' };
-  const el = openSheet(`<h2>AI Provider (Optional)</h2>
-    <p class="note" style="margin:0 0 12px">USDA search, barcode scanning, offline "Describe it", blood work PhenoAge, and Patterns all work with no AI. Add a key or home Ollama URL to enable meal photo scanning.</p>
-    <div class="card list" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
-      <label>Provider<select class="inp" id="aiprov" style="height:44px;margin-top:4px">
-        <option value="none" ${ai.provider === 'none' ? 'selected' : ''}>None (100% Offline)</option>
-        <option value="gemini" ${ai.provider === 'gemini' ? 'selected' : ''}>Google Gemini (free tier available)</option>
-        <option value="openai" ${ai.provider === 'openai' ? 'selected' : ''}>OpenAI (ChatGPT API key)</option>
-        <option value="anthropic" ${ai.provider === 'anthropic' ? 'selected' : ''}>Anthropic (Claude API key)</option>
-        <option value="openrouter" ${ai.provider === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
-        <option value="ollama" ${ai.provider === 'ollama' ? 'selected' : ''}>Home Ollama Server URL</option>
-      </select></label>
-      <label>API Key<input class="inp" id="aikey" type="password" placeholder="sk-... / AIza..." value="${esc(ai.api_key || '')}" style="height:44px;margin-top:4px"></label>
-      <label>Ollama URL (if Ollama)<input class="inp" id="aiurl" placeholder="http://192.168.1.10:11434" value="${esc(ai.ollama_url || '')}" style="height:44px;margin-top:4px"></label>
-      <label>Model (optional)<input class="inp" id="aimod" placeholder="default for provider" value="${esc(ai.model || '')}" style="height:44px;margin-top:4px"></label>
+  const isAdv = ['openai', 'anthropic', 'openrouter', 'ollama'].includes(ai.provider);
+  const el = openSheet(`<h2>Smart Photo &amp; Label AI</h2>
+    <p class="note" style="margin:0 0 14px">Calerie already works 100% offline. For near-perfect curved supplement labels, meal photos, and AI answers, connect a <b>free Google Gemini key</b> (~20 seconds, no credit card). Your key stays only on your phone.</p>
+    <a class="btn soft" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none;margin-bottom:14px">1. Get a free Gemini key ↗</a>
+    <div class="card list" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <label>2. Paste your API key<input class="inp" id="aikey" type="password" placeholder="AIza..." value="${esc(ai.api_key || '')}" style="height:46px;margin-top:4px"></label>
+      <details ${isAdv ? 'open' : ''} style="margin-top:4px">
+        <summary class="small muted" style="font-weight:700;cursor:pointer;padding:4px 0">Other providers (OpenAI, Claude, OpenRouter, Ollama)</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <label>Provider<select class="inp" id="aiprov" style="height:44px;margin-top:4px">
+            <option value="gemini" ${ai.provider === 'gemini' || ai.provider === 'none' ? 'selected' : ''}>Google Gemini (free tier)</option>
+            <option value="openai" ${ai.provider === 'openai' ? 'selected' : ''}>OpenAI (ChatGPT API key)</option>
+            <option value="anthropic" ${ai.provider === 'anthropic' ? 'selected' : ''}>Anthropic (Claude API key)</option>
+            <option value="openrouter" ${ai.provider === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
+            <option value="ollama" ${ai.provider === 'ollama' ? 'selected' : ''}>Home Ollama Server URL</option>
+            <option value="none" ${ai.provider === 'none' && !ai.api_key ? '' : ''}>Disable AI (100% Offline)</option>
+          </select></label>
+          <label>Ollama URL (if using Ollama)<input class="inp" id="aiurl" placeholder="http://192.168.1.10:11434" value="${esc(ai.ollama_url || '')}" style="height:44px;margin-top:4px"></label>
+          <label>Custom Model (optional)<input class="inp" id="aimod" placeholder="default for provider" value="${esc(ai.model || '')}" style="height:44px;margin-top:4px"></label>
+        </div>
+      </details>
     </div>
-    <button class="btn" id="aisave" style="margin-top:14px">Save AI settings</button>`, { panel: true });
+    <button class="btn" id="aisave" style="margin-top:14px">Save &amp; enable AI</button>
+    ${ai.provider && ai.provider !== 'none' ? '<button class="btn ghost" id="aioff" style="margin-top:8px">Switch back to 100% Offline</button>' : ''}`, { panel: true });
   $('#aisave', el).onclick = async () => {
-    await saveProfile({ ai: { provider: $('#aiprov', el).value, api_key: $('#aikey', el).value.trim(), ollama_url: $('#aiurl', el).value.trim(), model: $('#aimod', el).value.trim() } });
+    const key = $('#aikey', el).value.trim();
+    const url = $('#aiurl', el).value.trim();
+    let prov = $('#aiprov', el).value;
+    if (key.startsWith('AIza')) prov = 'gemini';
+    else if (key.startsWith('sk-ant-')) prov = 'anthropic';
+    else if (key.startsWith('sk-or-')) prov = 'openrouter';
+    else if (key.startsWith('sk-') && prov === 'gemini') prov = 'openai';
+    if (!key && prov !== 'ollama') prov = 'none';
+    await saveProfile({ ai: { provider: prov, api_key: key, ollama_url: url, model: $('#aimod', el).value.trim() } });
     await closeSheet();
-    toast('AI settings saved');
+    toast(prov === 'none' ? 'Switched to 100% offline mode' : 'AI enabled ✓');
   };
+  if ($('#aioff', el)) {
+    $('#aioff', el).onclick = async () => {
+      await saveProfile({ ai: { provider: 'none', api_key: '', ollama_url: '', model: '' } });
+      await closeSheet();
+      toast('Switched to 100% offline mode');
+    };
+  }
 };
 
 async function saveProfile(patch) {
