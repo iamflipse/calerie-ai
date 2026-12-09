@@ -566,11 +566,11 @@
     }
 
     if (p === '/api/profiles') {
-      const ai = state.profile.ai || { provider: 'none' };
-      const running = !!(ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url));
+      const ai = state.profile.ai || { provider: 'calerie' };
+      const running = !!(G.CalerieAI && G.CalerieAI.isAIActive && G.CalerieAI.isAIActive(ai));
       return jsonResp({
         profiles: [{ id: 1, name: state.profile.name || 'Me', dob: state.profile.dob || '', sex: state.profile.sex || 'male' }],
-        model: { running, name: running ? (ai.model || ai.provider) : 'Offline Math Engine (No LLM needed)' },
+        model: { running, name: running ? (ai.provider === 'calerie' ? 'Calerie AI (Gemini 2.5 Flash-Lite)' : (ai.model || ai.provider)) : 'Offline Math Engine (No LLM needed)' },
         markers: Object.fromEntries(Object.entries(MARKERS).map(([k, v]) => [k, { label: v[0], unit: v[1], ref: [v[2], v[3]] }])),
         metrics: Object.fromEntries(Object.entries(METRICS).map(([k, v]) => [k, { label: v[0], unit: v[1] }]))
       });
@@ -756,9 +756,9 @@
 
     if (p === '/api/ask' && method === 'POST') {
       const s = buildSummary(state);
-      const ai = state.profile.ai || { provider: 'none' };
+      const ai = state.profile.ai || { provider: 'calerie' };
       const ctx = `User profile: ${s.profile.name}, DOB ${s.profile.dob || 'unset'}. Latest PhenoAge: ${s.clock.points.length ? JSON.stringify(s.clock.points[s.clock.points.length - 1]) : 'none'}. Biomarkers: ${s.blood.map(b => `${b.label}=${b.latest} ${b.unit}`).join(', ')}.`;
-      if (ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+      if (G.CalerieAI && G.CalerieAI.isAIActive && G.CalerieAI.isAIActive(ai)) {
         try {
           const r = await G.CalerieAI.callVisionOrTextAI(ai, `${ctx}\n\nQuestion: ${body.question || ''}\nReturn JSON: {"answer":"..."}`);
           if (r && r.text) {

@@ -434,18 +434,18 @@
     // AI & Offline Smart "Describe it"
     if (p === '/api/ai/warm' || p === '/api/ai/queue') return jsonResp({ ok: true, ahead: 0 });
     if (p === '/api/ai/status') {
-      const ai = state.profile.ai || { provider: 'none' };
-      const active = ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url);
+      const ai = state.profile.ai || { provider: 'calerie' };
+      const active = G.CalerieAI.isAIActive(ai);
       return jsonResp({
         ok: true,
-        backend: active ? ai.provider : 'offline-usda',
-        model: active ? (ai.model || ai.provider) : 'Local USDA Parser (13,602 foods)',
+        backend: active ? (ai.provider || 'calerie') : 'offline-usda',
+        model: active ? (ai.provider === 'calerie' ? 'Calerie AI (Gemini 2.5 Flash-Lite)' : (ai.model || ai.provider)) : 'Local USDA Parser (13,602 foods)',
         loaded: true
       });
     }
     if (p === '/api/analyze/text') {
-      const ai = state.profile.ai || { provider: 'none' };
-      if (ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+      const ai = state.profile.ai || { provider: 'calerie' };
+      if (G.CalerieAI.isAIActive(ai)) {
         try {
           const r = await G.CalerieAI.analyzeMealWithAI(ai, { text: body.text });
           if (r && !r.empty) return jsonResp(r);
@@ -455,8 +455,8 @@
       return jsonResp(res);
     }
     if (p === '/api/analyze/supplement') {
-      const ai = state.profile.ai || { provider: 'none' };
-      if (ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+      const ai = state.profile.ai || { provider: 'calerie' };
+      if (G.CalerieAI.isAIActive(ai)) {
         try {
           const r = await G.CalerieAI.analyzeSupplementWithAI(ai, body.image);
           if (r) return jsonResp(r);
@@ -474,8 +474,8 @@
       }
     }
     if (p === '/api/analyze/label') {
-      const ai = state.profile.ai || { provider: 'none' };
-      if (ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+      const ai = state.profile.ai || { provider: 'calerie' };
+      if (G.CalerieAI.isAIActive(ai)) {
         try {
           const r = await G.CalerieAI.analyzeLabelWithAI(ai, body.image);
           if (r) return jsonResp(r);
@@ -494,10 +494,10 @@
       }
     }
     if (p === '/api/analyze/photo') {
-      const ai = state.profile.ai || { provider: 'none' };
-      if (!ai.provider || ai.provider === 'none' || (!ai.api_key && !ai.ollama_url)) {
+      const ai = state.profile.ai || { provider: 'calerie' };
+      if (!G.CalerieAI.isAIActive(ai)) {
         return jsonResp({
-          detail: 'Photo scanning needs an AI key or home Ollama URL in Settings → AI Provider (or use Barcode, Search, or Describe it offline).'
+          detail: 'Photo scanning is disabled in 100% Offline mode. Enable Smart AI in Settings (or use Barcode, Search, or Describe it offline).'
         }, 400);
       }
       try {

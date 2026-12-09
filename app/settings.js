@@ -114,42 +114,49 @@ function renderSettings(el) {
     <p class="note" style="text-align:center;padding:18px 0 0">Calerie.ai · 100% private, runs on your own device</p>`;
   GET('/api/ai/status').then(s => {
     const a = $('#aistat'), u = $('#usdastat'); if (!a) return;
-    const ai = S.profile && S.profile.ai;
-    if (ai && ai.provider && ai.provider !== 'none' && (ai.api_key || ai.ollama_url)) {
+    const ai = S.profile && S.profile.ai || { provider: 'calerie' };
+    if (ai.provider === 'calerie') {
+      a.textContent = 'Built-in Calerie AI active ✓ (zero setup)';
+    } else if (ai.provider && ai.provider !== 'none' && ai.provider !== 'offline' && (ai.api_key || ai.ollama_url)) {
       const names = { gemini: 'Google Gemini', openai: 'OpenAI', anthropic: 'Anthropic', openrouter: 'OpenRouter', ollama: 'Local Ollama' };
       a.textContent = `${names[ai.provider] || ai.provider} active ✓`;
     } else {
-      a.textContent = 'Offline mode · tap to add free Gemini key';
+      a.textContent = '100% Offline mode · tap to enable AI';
     }
     u.textContent = `USDA FoodData Central · ${fmt((s.usda && s.usda.foods) || 13602)} foods on this device`;
   }).catch(() => {});
 }
 ACT.setAI = () => {
-  const ai = S.profile.ai || { provider: 'none', api_key: '', model: '', ollama_url: '' };
-  const isAdv = ['openai', 'anthropic', 'openrouter', 'ollama'].includes(ai.provider);
+  const ai = S.profile.ai || { provider: 'calerie', api_key: '', model: '', ollama_url: '' };
+  const isAdv = ['gemini', 'openai', 'anthropic', 'openrouter', 'ollama'].includes(ai.provider);
   const el = openSheet(`<h2>Smart Photo &amp; Label AI</h2>
-    <p class="note" style="margin:0 0 14px">Calerie already works 100% offline. For near-perfect curved supplement labels, meal photos, and AI answers, connect a <b>free Google Gemini key</b> (~20 seconds, no credit card). Your key stays only on your phone.</p>
-    <a class="btn soft" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none;margin-bottom:14px">1. Get a free Gemini key ↗</a>
+    <p class="note" style="margin:0 0 14px"><b>Built-in Calerie AI</b> works out of the box with zero setup and zero logging (powered by Gemini 2.5 Flash-Lite via Cloudflare, with automatic offline OCR fallback). Or use your own API key / 100% offline mode below.</p>
+    <button class="btn ${ai.provider === 'calerie' ? '' : 'soft'}" id="aical" style="margin-bottom:10px">${ai.provider === 'calerie' ? 'Built-in Calerie AI active ✓' : 'Use Built-in Calerie AI (free, zero setup)'}</button>
     <div class="card list" style="padding:14px;display:flex;flex-direction:column;gap:10px">
-      <label>2. Paste your API key<input class="inp" id="aikey" type="password" placeholder="AIza..." value="${esc(ai.api_key || '')}" style="height:46px;margin-top:4px"></label>
-      <details ${isAdv ? 'open' : ''} style="margin-top:4px">
-        <summary class="small muted" style="font-weight:700;cursor:pointer;padding:4px 0">Other providers (OpenAI, Claude, OpenRouter, Ollama)</summary>
+      <details ${isAdv ? 'open' : ''}>
+        <summary class="small muted" style="font-weight:700;cursor:pointer;padding:4px 0">Use your own API key (Gemini, OpenAI, Claude, Ollama)</summary>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <a class="btn soft" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="text-decoration:none">Get a free Gemini key ↗</a>
+          <label>API key<input class="inp" id="aikey" type="password" placeholder="AIza... or sk-..." value="${esc(ai.api_key || '')}" style="height:46px;margin-top:4px"></label>
           <label>Provider<select class="inp" id="aiprov" style="height:44px;margin-top:4px">
-            <option value="gemini" ${ai.provider === 'gemini' || ai.provider === 'none' ? 'selected' : ''}>Google Gemini (free tier)</option>
+            <option value="gemini" ${ai.provider === 'gemini' || !isAdv ? 'selected' : ''}>Google Gemini (free tier)</option>
             <option value="openai" ${ai.provider === 'openai' ? 'selected' : ''}>OpenAI (ChatGPT API key)</option>
             <option value="anthropic" ${ai.provider === 'anthropic' ? 'selected' : ''}>Anthropic (Claude API key)</option>
             <option value="openrouter" ${ai.provider === 'openrouter' ? 'selected' : ''}>OpenRouter</option>
             <option value="ollama" ${ai.provider === 'ollama' ? 'selected' : ''}>Home Ollama Server URL</option>
-            <option value="none" ${ai.provider === 'none' && !ai.api_key ? '' : ''}>Disable AI (100% Offline)</option>
           </select></label>
           <label>Ollama URL (if using Ollama)<input class="inp" id="aiurl" placeholder="http://192.168.1.10:11434" value="${esc(ai.ollama_url || '')}" style="height:44px;margin-top:4px"></label>
           <label>Custom Model (optional)<input class="inp" id="aimod" placeholder="default for provider" value="${esc(ai.model || '')}" style="height:44px;margin-top:4px"></label>
+          <button class="btn" id="aisave">Save custom key</button>
         </div>
       </details>
     </div>
-    <button class="btn" id="aisave" style="margin-top:14px">Save &amp; enable AI</button>
-    ${ai.provider && ai.provider !== 'none' ? '<button class="btn ghost" id="aioff" style="margin-top:8px">Switch back to 100% Offline</button>' : ''}`, { panel: true });
+    <button class="btn ghost" id="aioff" style="margin-top:10px">${ai.provider === 'offline' ? '100% Offline mode active ✓' : 'Switch to 100% Offline mode'}</button>`, { panel: true });
+  $('#aical', el).onclick = async () => {
+    await saveProfile({ ai: { provider: 'calerie', api_key: '', ollama_url: '', model: '' } });
+    await closeSheet();
+    toast('Built-in Calerie AI active ✓');
+  };
   $('#aisave', el).onclick = async () => {
     const key = $('#aikey', el).value.trim();
     const url = $('#aiurl', el).value.trim();
@@ -158,18 +165,16 @@ ACT.setAI = () => {
     else if (key.startsWith('sk-ant-')) prov = 'anthropic';
     else if (key.startsWith('sk-or-')) prov = 'openrouter';
     else if (key.startsWith('sk-') && prov === 'gemini') prov = 'openai';
-    if (!key && prov !== 'ollama') prov = 'none';
+    if (!key && prov !== 'ollama') { toast('Paste an API key first'); return; }
     await saveProfile({ ai: { provider: prov, api_key: key, ollama_url: url, model: $('#aimod', el).value.trim() } });
     await closeSheet();
-    toast(prov === 'none' ? 'Switched to 100% offline mode' : 'AI enabled ✓');
+    toast('Custom AI enabled ✓');
   };
-  if ($('#aioff', el)) {
-    $('#aioff', el).onclick = async () => {
-      await saveProfile({ ai: { provider: 'none', api_key: '', ollama_url: '', model: '' } });
-      await closeSheet();
-      toast('Switched to 100% offline mode');
-    };
-  }
+  $('#aioff', el).onclick = async () => {
+    await saveProfile({ ai: { provider: 'offline', api_key: '', ollama_url: '', model: '' } });
+    await closeSheet();
+    toast('Switched to 100% offline mode');
+  };
 };
 
 async function saveProfile(patch) {

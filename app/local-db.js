@@ -48,7 +48,7 @@
       micro_targets: { ...DEFAULT_MICRO_TARGETS },
       reminders: { meals: [], water: { on: false, every_h: 2, from: '09:00', to: '20:00' }, weigh: { on: false, days: [], time: '08:00' }, supps: { on: false, time: '09:00' }, streak: { on: false, time: '20:00' } },
       share: { kcal: false, macros: false, meals: false, micros: false, weight: false, steps: false },
-      ai: { provider: 'none', api_key: '', model: '', ollama_url: '' },
+      ai: { provider: 'calerie', api_key: '', model: '', ollama_url: '' },
       share_family: false,
       allow_family_meals: false,
       notify_cheers: false,
@@ -123,7 +123,9 @@
         const base = defaultState();
         _state = { ...base, ...raw, profile: { ...base.profile, ...(raw.profile || {}) } };
         if (!_state.profile.micro_targets) _state.profile.micro_targets = { ...DEFAULT_MICRO_TARGETS };
-        if (!_state.profile.ai) _state.profile.ai = { provider: 'none', api_key: '', model: '', ollama_url: '' };
+        if (!_state.profile.ai || (_state.profile.ai.provider === 'none' && !_state.profile.ai.api_key && !_state.profile.ai.ollama_url)) {
+          _state.profile.ai = { provider: 'calerie', api_key: '', model: '', ollama_url: '' };
+        }
         if (!_state.profile.reminders || !Array.isArray(_state.profile.reminders.meals) || !_state.profile.reminders.water) {
           _state.profile.reminders = { meals: [], water: { on: false, every_h: 2, from: '09:00', to: '20:00' }, weigh: { on: false, days: [], time: '08:00' }, supps: { on: false, time: '09:00' }, streak: { on: false, time: '20:00' } };
         }

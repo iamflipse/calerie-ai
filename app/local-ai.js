@@ -258,10 +258,37 @@
     };
   }
 
-  /* ---------- Optional BYOK / Home-Server AI ---------- */
+  /* ---------- Built-in Calerie AI (zero-setup Cloudflare proxy) + Optional BYOK / Ollama ---------- */
+  const CALERIE_AI_URL = 'https://ai.calerie.ai/v1/analyze';
+
+  function isAIActive(aiCfg) {
+    const prov = (aiCfg && aiCfg.provider) || 'calerie';
+    if (prov === 'offline' || prov === 'none') return false;
+    if (prov === 'calerie') return true;
+    return !!(aiCfg && (aiCfg.api_key || aiCfg.ollama_url));
+  }
+
   async function callVisionOrTextAI(aiCfg, prompt, imageDataUrl) {
-    const prov = (aiCfg && aiCfg.provider) || 'none';
-    if (prov === 'none') return null;
+    const prov = (aiCfg && aiCfg.provider) || 'calerie';
+    if (prov === 'none' || prov === 'offline') return null;
+
+    if (prov === 'calerie') {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 25000);
+      try {
+        const r = await fetch(CALERIE_AI_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ac.signal,
+          body: JSON.stringify({ prompt, image: imageDataUrl || undefined, json: true })
+        });
+        if (!r.ok) throw new Error('Calerie AI error ' + r.status);
+        const j = await r.json();
+        return { text: j.text || (j.message && j.message.content) || '', model: j.model || 'Calerie AI' };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
 
     if (prov === 'ollama' && aiCfg.ollama_url) {
       const base = aiCfg.ollama_url.replace(/\/+$/, '');
@@ -709,6 +736,7 @@
   }
 
   G.CalerieAI = {
+    isAIActive,
     parseMealTextOffline,
     lookupBarcode,
     callVisionOrTextAI,
