@@ -32,7 +32,7 @@ function renderOnboarding() {
       <p class="lead" style="margin:0">Open-source personal longevity super intelligence.</p>
       <ul><li><i>${icon('spark')}</i>Blood work & Biological Age — Quest/Labcorp PDFs, trends & patterns in your own data</li>
       <li><i>${icon('db')}</i>Meals, macros & all vitamins — barcode, USDA database, describe it, or photo</li>
-      <li><i>${icon('shoe')}</i>Automatic steps & outdoor sunlight — tracked straight from your phone</li>
+      <li><i>${icon('shoe')}</i>Automatic step counter — tracked straight from your phone</li>
       <li><i>${icon('check')}</i>100% private & offline — stays on your own device, no cloud or subscription</li></ul></div>`;
   } else if (name === 'sex') {
     body = `<h1>What's your sex?</h1><p class="lead">It changes how many calories your body burns at rest.</p>

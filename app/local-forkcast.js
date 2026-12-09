@@ -694,7 +694,7 @@
         me: meRow,
         members,
         messages: ((active && active.messages) || []).slice(-60),
-        boards: { steps: rank('steps'), sunlight: rank('daylight_min'), streak: rank('streak'), invites: rank('tree_invites') },
+        boards: { steps: rank('steps'), protein: rank('protein'), streak: rank('streak'), invites: rank('tree_invites') },
         shared_meals: ((active && active.shared_meals) || []).slice(-20).reverse(),
         today_meals: state.meals.filter(m => m.day === day)
       });

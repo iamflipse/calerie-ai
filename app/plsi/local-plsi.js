@@ -417,14 +417,11 @@
       };
     });
 
-    // Daily order (Move / Sunlight) — matches plsi/web/index.html schema (step, rule, measured, hit, days, pct)
+    // Daily order (Move) — matches plsi/web/index.html schema (step, rule, measured, hit, days, pct)
     const steps30 = (daily.steps || []).slice(-30);
-    const sun30 = (daily.daylight_min || []).slice(-30);
     const moveHit = steps30.filter(([, v]) => v >= 7000).length;
-    const sunHit = sun30.filter(([, v]) => v >= 20).length;
     const daily_order = [
-      { step: 'Move', rule: '7,000+ steps', measured: steps30.length > 0, hit: moveHit, days: steps30.length, pct: steps30.length ? Math.round((moveHit / steps30.length) * 100) : null },
-      { step: 'Sunlight', rule: '20+ min outdoors', measured: sun30.length > 0, hit: sunHit, days: sun30.length, pct: sun30.length ? Math.round((sunHit / sun30.length) * 100) : null }
+      { step: 'Move', rule: '7,000+ steps', measured: steps30.length > 0, hit: moveHit, days: steps30.length, pct: steps30.length ? Math.round((moveHit / steps30.length) * 100) : null }
     ];
     const kcal30 = (daily.kcal_in || []).slice(-30).map(([, v]) => v);
     const maint = prof.maintenance_kcal || (prof.targets && prof.targets.kcal) || 0;

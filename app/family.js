@@ -288,7 +288,7 @@ async function renderFamily(el, skipAutoSync = false) {
     catch (e) { return ''; }
   };
   const prettyDay = dparse(day).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  const checkinText = `Calerie.ai · ${prettyDay}\n🔥 ${me.streak}-day streak · ${fmt(me.steps)} steps · ${me.daylight_min}m sun · ${me.protein}g protein`;
+  const checkinText = `Calerie.ai · ${prettyDay}\n🔥 ${me.streak}-day streak · ${fmt(me.steps)} steps · ${me.protein}g protein · ${fmt(me.kcal)} kcal`;
 
   const boardHtml = (title, rows, unit) => {
     const max = Math.max(1, ...rows.map(r => r.value || 0));
@@ -332,7 +332,7 @@ async function renderFamily(el, skipAutoSync = false) {
     : `<div class="comm-hero">
         <div class="eyebrow">End-to-End Encrypted · $0 · Zero Login</div>
         <h3>Live Local Group</h3>
-        <div class="sub">Start a group or scan a friend’s QR code. Up to 60+ people automatically sync Steps, Sunlight, Protein, Streaks, Cheers &amp; Shared Meals — blood work never leaves your phone.</div>
+        <div class="sub">Start a group or scan a friend’s QR code. Up to 60+ people automatically sync Steps, Protein, Calories, Streaks, Chat, Cheers &amp; Shared Meals — blood work never leaves your phone.</div>
         <div class="comm-row" style="margin-top:16px">
           <button class="btn sm" id="commCreateGrp" style="background:var(--btn);color:var(--btn-ink)">Start a group</button>
           <button class="btn sm soft" id="commScanGrp">Scan QR</button>
@@ -344,8 +344,8 @@ async function renderFamily(el, skipAutoSync = false) {
       <div class="comm-stats">
         <div class="comm-stat"><b>${me.streak}d</b><small>Streak</small></div>
         <div class="comm-stat"><b>${fmt(me.steps)}</b><small>Steps</small></div>
-        <div class="comm-stat"><b>${me.daylight_min}m</b><small>Sun</small></div>
         <div class="comm-stat"><b>${me.protein}g</b><small>Protein</small></div>
+        <div class="comm-stat"><b>${fmt(me.kcal)}</b><small>Calories</small></div>
       </div>
       <div class="comm-row">
         <button class="btn sm soft" id="commShareChk">${icon('share')}Share check-in</button>
@@ -363,14 +363,14 @@ async function renderFamily(el, skipAutoSync = false) {
         <div style="flex:1;min-width:0">
           <div style="font-weight:800;font-size:15px">${esc(m.name)}${(m.tree_invites || 0) > 0 ? ` <span class="muted small" style="font-weight:700">· ${m.direct_invites} invited</span>` : ''}</div>
           <div class="muted small" style="margin-top:2px;font-weight:600">
-            ${fmt(m.steps)} steps · ${m.daylight_min}m sun · ${m.protein}g P · 🔥 ${m.streak}
+            ${fmt(m.steps)} steps · ${m.protein}g P · ${fmt(m.kcal)} cal · 🔥 ${m.streak}
           </div>
           ${m.invited_by_name ? `<div class="muted small" style="margin-top:2px;font-size:11.5px">Sponsored by ${esc(m.invited_by_name)}</div>` : ''}
         </div>
         <button class="btn sm soft" data-cheer="${esc(m.id)}">👏 ${m.cheers || 0}</button>
       </div>
     </div>`).join('')
-    : (g && g.key ? `<div class="card" style="padding:14px 16px;margin-bottom:12px"><p class="note" style="margin:0">Tap <b>Invite QR</b> above and have friends scan your screen — their live steps, sunlight, protein &amp; streaks will appear here automatically.</p></div>` : '')}
+    : (g && g.key ? `<div class="card" style="padding:14px 16px;margin-bottom:12px"><p class="note" style="margin:0">Tap <b>Invite QR</b> above and have friends scan your screen — their live steps, protein, calories &amp; streaks will appear here automatically.</p></div>` : '')}
 
     ${g && g.key ? `
       <div class="section"><h3>Group Chat</h3><span class="link">E2E encrypted</span></div>
@@ -398,7 +398,7 @@ async function renderFamily(el, skipAutoSync = false) {
     ${members.length ? `
       <div class="section"><h3>Leaderboards</h3><span class="link">today</span></div>
       ${boardHtml('Steps', d.boards.steps, '')}
-      ${boardHtml('Outdoor Sunlight', d.boards.sunlight, 'm')}
+      ${boardHtml('Protein', d.boards.protein, 'g')}
       ${boardHtml('Streak', d.boards.streak, 'd')}
       ${hasInvites ? `<div class="card" style="padding:14px 16px;margin-bottom:10px">
         <div style="font-weight:800;font-size:15px;margin-bottom:8px">Sponsors &amp; Invite Tree</div>

@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="./app.css?v=44">
+<link rel="stylesheet" href="./app.css?v=45">
 </head>
 <body>
 <div id="app"><div class="boot"><div class="boot-logo"></div></div></div>
@@ -24,26 +24,26 @@ if (location.hostname === 'app.calerie.local' && navigator.serviceWorker) {
   navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }).catch(function(){});
   if (window.caches) caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }).catch(function(){});
 }
-window.CALERIE_VERSION = '4.4';
+window.CALERIE_VERSION = '4.5';
 </script>
-<script src="./vendor/qrcode.js?v=44"></script>
-<script src="./vendor/calerie-sync.js?v=44"></script>
-<script src="./local-db.js?v=44"></script>
-<script src="./local-ai.js?v=44"></script>
-<script src="./local-forkcast.js?v=44"></script>
-<script src="./core.js?v=44"></script>
-<script src="./profiles.js?v=44"></script>
-<script src="./onboard.js?v=44"></script>
-<script src="./home.js?v=44"></script>
-<script src="./scan.js?v=44"></script>
-<script src="./activity.js?v=44"></script>
-<script src="./editor.js?v=44"></script>
-<script src="./progress.js?v=44"></script>
-<script src="./nutrients.js?v=44"></script>
-<script src="./family.js?v=44"></script>
-<script src="./health.js?v=44"></script>
-<script src="./diet.js?v=44"></script>
-<script src="./settings.js?v=44"></script>
+<script src="./vendor/qrcode.js?v=45"></script>
+<script src="./vendor/calerie-sync.js?v=45"></script>
+<script src="./local-db.js?v=45"></script>
+<script src="./local-ai.js?v=45"></script>
+<script src="./local-forkcast.js?v=45"></script>
+<script src="./core.js?v=45"></script>
+<script src="./profiles.js?v=45"></script>
+<script src="./onboard.js?v=45"></script>
+<script src="./home.js?v=45"></script>
+<script src="./scan.js?v=45"></script>
+<script src="./activity.js?v=45"></script>
+<script src="./editor.js?v=45"></script>
+<script src="./progress.js?v=45"></script>
+<script src="./nutrients.js?v=45"></script>
+<script src="./family.js?v=45"></script>
+<script src="./health.js?v=45"></script>
+<script src="./diet.js?v=45"></script>
+<script src="./settings.js?v=45"></script>
 <script>boot();</script>
 </body>
 </html>
