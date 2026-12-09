@@ -13,7 +13,7 @@ function renderSettings(el) {
   const sw = (k, sub, on, a, extra = '') => `<button class="li" data-act="${a}" ${extra}><span class="k">${k}${sub ? `<small>${sub}</small>` : ''}</span><i class="sw ${on ? 'on' : ''}"></i></button>`;
   const mealsOn = rm.meals.filter(m => m.on);
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  el.innerHTML = `<header class="top"><h2 class="title">Settings</h2></header>
+  el.innerHTML = `${tabHeader('Settings', `<span class="pill" style="height:30px;padding:0 11px;font-size:12px;color:var(--muted)">v${esc(window.CALERIE_VERSION || '4.9')}</span>`)}
     <div class="comm-hero" style="display:flex;align-items:center;gap:14px;padding:18px">
       ${avatar(p, 'lg')}
       <div style="flex:1;min-width:0">

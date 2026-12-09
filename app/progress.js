@@ -3,7 +3,7 @@
 const PG = { data: null, wr: '90', cr: '7' };
 
 async function renderProgress(el) {
-  el.innerHTML = `<header class="top"><h2 class="title">Progress</h2></header><p class="muted" style="padding:30px;text-align:center">Loading…</p>`;
+  el.innerHTML = `${tabHeader('Progress')}<p class="muted" style="padding:30px;text-align:center">Loading…</p>`;
   PG.data = await GET('/api/progress?today=' + today());
   S.profile = PG.data.profile;
   if (S.tab === 'progress') drawProgress(el);
@@ -27,7 +27,7 @@ function drawProgress(el) {
   const bmi = cur / Math.pow(p.height_cm / 100, 2);
   const bmiLab = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Healthy' : bmi < 30 ? 'Overweight' : 'Obese';
 
-  el.innerHTML = `<header class="top"><h2 class="title">Progress</h2></header>
+  el.innerHTML = `${tabHeader('Progress', `<button data-act="tab" data-tab="settings" aria-label="${esc(p.name)}">${avatar(p)}</button>`)}
     <div class="stats3">
       <div class="card stat fire"><b>${icon('flame')}${streak.current}</b><small>day streak</small></div>
       <div class="card stat"><b>${streak.best}</b><small>best streak</small></div>

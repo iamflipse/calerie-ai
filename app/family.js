@@ -309,10 +309,7 @@ async function renderFamily(el, skipAutoSync = false) {
     <button id="commScanMore" style="white-space:nowrap;height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:700;border:1px dashed var(--line);background:transparent;color:var(--muted)">Scan QR</button>
   </div>` : '';
 
-  el.innerHTML = `<header class="top">
-      <h2 class="title">Group</h2>
-      <button class="btn sm soft" id="commQrApp">${icon('share')}Share app</button>
-    </header>
+  el.innerHTML = `${tabHeader('Group', `<button class="btn sm soft" id="commQrApp">${icon('share')}Share app</button>`)}
     ${switcherHtml}
 
     ${g && g.key ? `<div class="comm-hero">

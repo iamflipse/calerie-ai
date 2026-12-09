@@ -48,10 +48,12 @@ svg { display: block; }
 
 /* ---------- page shell ---------- */
 .page { padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 108px); }
-.top { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-bottom: 10px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 24px; letter-spacing: -.025em; }
+.top { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 11px; font-weight: 800; font-size: 24px; letter-spacing: -.028em; line-height: 1; }
 .brand img { width: 30px; height: 30px; border-radius: 9px; }
-.brand-mark { width: 34px; height: auto; display: block; color: var(--ink); flex-shrink: 0; }
+.brand-badge { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(145deg, #242B38 0%, #12161E 100%); border: 1px solid rgba(255,255,255,.11); box-shadow: 0 2px 10px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.10); display: grid; place-items: center; flex-shrink: 0; }
+.brand-mark { width: 22px; height: auto; display: block; }
+.brand-title { font-weight: 800; font-size: 24px; letter-spacing: -.028em; color: var(--ink); }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 19px; background: var(--card); box-shadow: var(--shadow); font-weight: 700; }
 .pill .ico { width: 18px; height: 18px; color: var(--accent); fill: var(--accent); stroke: none; }
 h2.title { font-size: 24px; font-weight: 800; letter-spacing: -.025em; }

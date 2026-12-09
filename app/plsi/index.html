@@ -32,9 +32,12 @@ body{
   -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;letter-spacing:-0.006em;
 }
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding-top:env(safe-area-inset-top)}
-.bar{max-width:1120px;margin:0 auto;padding:12px 16px 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.logo{font-weight:800;font-size:24px;letter-spacing:-.025em;color:var(--ink)}
-.sub{color:var(--mute);font-size:12.5px;font-weight:500}
+.bar{max-width:1120px;margin:0 auto;padding:12px 16px 10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.brand-row{display:flex;align-items:center;gap:11px}
+.brand-badge{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#242B38 0%,#12161E 100%);border:1px solid rgba(255,255,255,.11);box-shadow:0 2px 10px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.10);display:grid;place-items:center;flex-shrink:0}
+.brand-mark{width:22px;height:auto;display:block}
+.logo{font-weight:800;font-size:24px;letter-spacing:-.028em;line-height:1.05;color:var(--ink)}
+.sub{color:var(--mute);font-size:12px;font-weight:500;margin-top:2px}
 select,input,button,textarea{font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 13px;outline:none}
 select:focus,input:focus,textarea:focus{border-color:var(--brand);background:var(--card)}
 #who,#theme{height:38px;padding:0 14px;border-radius:999px;background:var(--card);border:0;box-shadow:var(--shadow);font-weight:700;font-size:13.5px}
@@ -92,7 +95,7 @@ label{font-size:12.5px;font-weight:700;color:var(--mute);display:block;margin-bo
 .modal{position:fixed;inset:0;background:rgba(15,17,20,.5);z-index:9;display:flex;align-items:flex-start;justify-content:center;padding:5vh 14px;overflow:auto}
 .modal .card{max-width:520px;width:100%}
 </style></head><body>
-<header><div class="bar"><div><div class="logo">PLSI</div><div class="sub">Personal longevity research. Private to this machine.</div></div>
+<header><div class="bar"><div class="brand-row"><span class="brand-badge"><svg class="brand-mark" viewBox="0 0 445 204" fill="none" aria-hidden="true"><path d="M407.35 0C407.35 53.9716 385.909 105.733 347.746 143.896C309.582 182.06 257.821 203.5 203.85 203.5C149.878 203.5 98.1171 182.06 59.9534 143.896C21.7897 105.733 0.349618 53.9716 0.349609 3.05176e-05L70.3536 1.52588e-05C70.3536 35.4054 84.4183 69.3606 109.454 94.3959C134.489 119.431 168.444 133.496 203.85 133.496C239.255 133.496 273.21 119.431 298.246 94.3959C323.281 69.3606 337.346 35.4053 337.346 0H407.35Z" fill="#fff"/><path fill-rule="evenodd" clip-rule="evenodd" d="M347.746 143.896C357.804 133.838 366.701 122.835 374.35 111.096V180H444.35V70V0H407.35H374.35H337.346H264.35V70H317.521C312.112 78.785 305.66 86.9816 298.246 94.3959C273.21 119.431 239.255 133.496 203.85 133.496C168.444 133.496 134.489 119.431 109.454 94.3959C84.4183 69.3606 70.3536 35.4054 70.3536 0L0.349609 3.05176e-05C0.349625 53.9716 21.7897 105.733 59.9534 143.896C98.1171 182.06 149.878 203.5 203.85 203.5C257.821 203.5 309.582 182.06 347.746 143.896Z" fill="#fff"/></svg></span><div><div class="logo">PLSI</div><div class="sub">Personal longevity intelligence · 100% on-device</div></div></div>
 <span style="flex:1"></span><span id="model" class="pill"></span><select id="who" aria-label="Profile"></select><button id="theme" aria-label="Light or dark">◐</button></div>
 <nav id="tabs"></nav></header><main id="main"></main><div id="modal"></div>
 <script src="../local-db.js?v=1"></script>
